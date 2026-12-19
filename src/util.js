@@ -200,6 +200,11 @@ function photo(name, metres, srgb = true) {
   return t;
 }
 /** Back wall of one arcade bay: an open shop below (goods, carpets, copper, a lamp) and a plastered niche with a lattice window above. */
+function photoM(name, mU, mV) {
+  const t = TL.load(`${import.meta.env.BASE_URL}tex/${name}.jpg`);
+  t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.repeat.set(1 / mU, 1 / (mV || mU)); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 function shopTex(v) {
   const W = 512, H = 880, c = canvas(W, H), x = c.getContext('2d');
   const mid = H * 0.5;
@@ -242,12 +247,12 @@ export function initMaterials() {
   M.dark = L({ color: 0x1d1a17 });
   M.gold = S({ color: 0xd9b24a, metalness: 0.8, roughness: 0.35 });
   M.hedge = L({ color: 0x2f5a2a });
-  M.tileBlue = S({ map: tex(arabesque('#2148a0', '#f6e9b8', ['#ffffff', '#f2cf52', '#7fd6df'], 512, '#2aa9bd'), 2), roughness: 0.32 });
-  M.tileTurq = S({ map: tex(arabesque('#27a3b5', '#fbf3d2', ['#f4d35a', '#1c3c8a', '#ffffff'], 512, '#1c3c8a'), 4.5), roughness: 0.28 });
-  M.tileCream = S({ map: tex(arabesque('#e6d3a0', '#fffaf0', ['#2c5fb0', '#20202a', '#ffffff'], 512, '#d9bd76'), 4.5), roughness: 0.34 });
-  M.tileNavy = S({ map: tex(arabesque('#17306f', '#8fdbe3', ['#f2cf52', '#ffffff', '#2aa9bd'], 512, '#254f9f'), 1.6), roughness: 0.34 });
-  M.tileYellow = S({ map: tex(arabesque('#dcb04a', '#fff6d8', ['#1c3c8a', '#ffffff', '#2aa9bd'], 512, '#c9932c'), 1.8), roughness: 0.38 });
-  M.band = S({ map: bandTex('بسم الله الرحمن الرحیم'), roughness: 0.4 });
+  M.tileBlue = S({ map: photoM('tile_blue', 3.4), roughness: 0.32 });
+  M.tileTurq = S({ map: photoM('tile_turq', 9, 4.5), roughness: 0.28 });
+  M.tileCream = S({ map: photoM('tile_cream', 7), roughness: 0.34 });
+  M.tileNavy = S({ map: photoM('tile_navy', 4.5), roughness: 0.34 });
+  M.tileYellow = S({ map: photoM('tile_panel', 4, 3.1), roughness: 0.38 });
+  M.band = S({ map: photoM('tile_band', 1, 1), roughness: 0.4 });
   M.window = new THREE.MeshLambertMaterial({ color: 0x15110d, emissive: 0xc9843c, emissiveIntensity: 0 });
   M.shops = [0, 1, 2, 3].map((v) => { const t = shopTex(v); return new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffc98a, emissiveIntensity: 0.12 }); });
   M.leaf = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -258,7 +263,7 @@ export function initMaterials() {
 /** A flat panel carrying the inscription band, w metres wide, h high, facing +z. */
 export function bandPanel(w, h) {
   const g = new THREE.PlaneGeometry(w, h);
-  const uv = g.attributes.uv; const reps = Math.max(1, Math.round(w / (h * 8)));
+  const uv = g.attributes.uv; const reps = Math.max(1, Math.round(w / (h * 4)));
   for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * reps);
   return g;
 }
