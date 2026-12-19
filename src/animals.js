@@ -31,10 +31,11 @@ export async function spawn(scene, kind, x, z, roam = 6) {
   const s = K.h / g.userData.h; model.scale.setScalar(s); model.position.y = -g.userData.minY * s;
   root.add(model); root.position.set(x, 0, z); root.rotation.y = Math.random() * 6.28; scene.add(root);
   const mixer = new THREE.AnimationMixer(model);
-  const acts = {}; for (const n of ['Walk', ...K.idle]) acts[n] = mixer.clipAction(clip(g, n));
+  const acts = {}; for (const n of ['Walk', 'Gallop', ...K.idle]) acts[n] = mixer.clipAction(clip(g, n));
   const a = { kind, K, root, mixer, acts, home: new THREE.Vector2(x, z), roam, target: null, wait: Math.random() * 4, cur: null, t: Math.random() * 10 };
   play(a, K.idle[0]); animals.push(a); return a;
 }
+export const playAnimal = (a, n) => play(a, n);
 function play(a, n) {
   if (a.cur === n) return; const next = a.acts[n]; next.reset().fadeIn(0.3).play(); if (a.cur) a.acts[a.cur].fadeOut(0.3); a.cur = n;
 }

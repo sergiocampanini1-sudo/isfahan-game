@@ -6,6 +6,8 @@ import { createSky } from './sky.js';
 import { createControls } from './controls.js';
 import { populateSquare, updateAnimals } from './animals.js';
 import { buildRiver, inRiver, SIO, KHAJU } from './river.js';
+import { buildCity } from './city.js';
+import { createPlay } from './play.js';
 import { populatePeople, updatePeople, people, RANGE } from './people.js';
 
 const SAVE_KEY = 'isfahan-save-v1';
@@ -24,6 +26,7 @@ camera.rotation.order = 'YXZ';
 initMaterials();
 buildSurroundings(scene); buildRiver(scene);
 const sq = buildSquare(scene);
+const city = buildCity(scene);
 buildShahMosque(scene); buildLotfollah(scene); buildAliQapu(scene); buildQeysarieh(scene);
 const sky = createSky(scene);
 populateSquare(scene).catch((e) => console.error('animals', e));
@@ -52,11 +55,12 @@ addEventListener('resize', resize); addEventListener('orientationchange', () => 
 // ---------- HUD ----------
 const $ = (id) => document.getElementById(id);
 const PLACES = [
-  ['Naqsh-e Jahan Square', 'میدان نقش جهان', 0, 0, 9e9],
+  ['Isfahan', 'اصفهان', 0, 0, 9e9], ['Naqsh-e Jahan Square', 'میدان نقش جهان', 0, 0, 330],
   ['Shah Mosque', 'مسجد شاه', 0, SQ.S + 10, 70], ['Shah Mosque courtyard', 'مسجد شاه', -28.9, 329.8, 45],
   ['Sheikh Lotfollah Mosque', 'مسجد شیخ لطف‌الله', SQ.W, 61.5, 45], ['Ali Qapu', 'عالی‌قاپو', -SQ.W, 64, 45],
   ['Qeysarieh Gate', 'سردر قیصریه', -2, SQ.N, 55],
-  ['Zayandeh Rud', 'زاینده‌رود', -500, 1800, 1400], ['Si-o-se-pol', 'سی‌وسه‌پل', SIO.x, SIO.z, 260], ['Khaju Bridge', 'پل خواجو', KHAJU.x, KHAJU.z, 200],
+  ['Chahar Bagh', 'چهارباغ', -901, 359, 500], ['Chahar Bagh', 'چهارباغ', -720, -200, 330],
+  ['Zayandeh Rud', 'زاینده‌رود', -500, 1800, 300], ['Si-o-se-pol', 'سی‌وسه‌پل', SIO.x, SIO.z, 260], ['Khaju Bridge', 'پل خواجو', KHAJU.x, KHAJU.z, 200],
 ];
 let lastPlace = '';
 function hud() {
@@ -72,25 +76,18 @@ $('tod').value = save.hour; $('tod').oninput = (e) => (save.hour = +e.target.val
 $('spd').value = String(save.speed); $('spd').onchange = (e) => (save.speed = +e.target.value);
 for (const [name, x, z, yaw] of [['Square', 0, -40, Math.PI], ['Si-o-se-pol', -1010, 1180, 1.98], ['Khaju Bridge', 190, 2290, 2.37]]) {
   const b = document.createElement('button'); b.textContent = name; b.style.cssText = 'display:block;width:100%;margin:6px 0';
-  b.onclick = () => { pos.set(x, 0, z); ctl.yaw = yaw; ctl.pitch = 0; $('panel').style.display = 'none'; }; $('panel').appendChild(b);
+  b.onclick = () => { play.reset(); pos.set(x, 0, z); ctl.yaw = yaw; ctl.pitch = 0; $('panel').style.display = 'none'; }; $('panel').appendChild(b);
 }
-$('reset').onclick = () => { pos.set(0, 0, -40); ctl.yaw = Math.PI; };
+$('reset').onclick = () => { play.reset(); pos.set(0, 0, -40); ctl.yaw = Math.PI; };
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
+const play = createPlay({ scene, camera, ctl, pos, save, clock });
 let saveT = 0, frames = 0, fpsT = 0, slow = 0;
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
-  ctl.poll();
-  const px = pos.x, pz = pos.z;
-  const sp = ctl.run ? 6.2 : 2.6;
-  const s = Math.sin(ctl.yaw), c = Math.cos(ctl.yaw);
-  pos.x += (ctl.mx * c + ctl.mz * s) * sp * dt;
-  pos.z += (-ctl.mx * s + ctl.mz * c) * sp * dt;
-  collide(pos, 0.45);
-  if (inRiver(pos.x, pos.z)) { pos.x = px; pos.z = pz; }
-  const bob = (Math.abs(ctl.mx) + Math.abs(ctl.mz) > 0.1) ? Math.sin(clock.elapsedTime * (ctl.run ? 13 : 8)) * 0.035 : 0;
-  camera.position.set(pos.x, 1.68 + bob, pos.z); camera.rotation.set(ctl.pitch, ctl.yaw, 0);
+  const act = ctl.poll();
+  play.update(dt, act, ctl.jumped);
   const fr = window.__game.free; if (fr) { camera.position.set(fr[0], fr[1], fr[2]); camera.lookAt(fr[3], fr[4], fr[5]); }
   save.hour = (save.hour + (dt * save.speed) / 3600) % 24;
   const night = sky.update(save.hour, pos);
@@ -106,6 +103,6 @@ function tick() {
   requestAnimationFrame(tick);
 }
 applyQuality();
-window.__game = { pos, ctl, save, scene, camera, renderer, people, shot(x, y, z, tx, ty, tz) { this.free = [x, y, z, tx, ty, tz]; } };
+window.__game = { pos, ctl, save, scene, camera, renderer, people, play, shot(x, y, z, tx, ty, tz) { this.free = [x, y, z, tx, ty, tz]; } };
 $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
 tick();

@@ -23,7 +23,15 @@
   .btn{position:fixed;pointer-events:auto;width:62px;height:62px;border-radius:31px;border:2px solid #fff6;background:#0005;color:#fff;font-size:13px;font-weight:600;display:none}
   #bRun{right:calc(18px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
   #bAct{right:calc(92px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
-  .touch #bRun{display:block}
+  #bJump{right:calc(18px + env(safe-area-inset-right));bottom:calc(100px + env(safe-area-inset-bottom))}
+  .touch #bRun,.touch #bJump{display:block}
+  #quest{top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:15px;font-weight:600;color:#7fe6ea}
+  #toast{top:calc(44px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#0009;padding:8px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .4s;white-space:nowrap}
+  #dlg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(110px + env(safe-area-inset-bottom));width:min(520px,88vw);background:#141a22e6;border:1px solid #fff2;border-radius:14px;padding:14px 16px;font-size:16px;line-height:1.4;display:none}
+  #dlg b{display:block;color:#f0c674;font-size:13px;margin-bottom:4px}
+  #dlg .fa{margin-top:8px;font-size:17px;opacity:.9}
+  #dlg small{display:block;margin-top:8px;opacity:.55;font-size:12px}
+  #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,#0005 100%)}
   #hint{left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:13px;opacity:.9;text-align:center;white-space:nowrap}
   .touch #hint{display:none}
   #load{position:fixed;inset:0;background:#0d1a2b;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;font-size:18px;transition:opacity .6s}
@@ -43,7 +51,12 @@
 <div id="knobBase"><div id="knob"></div></div>
 <button id="bRun" class="btn">Run</button>
 <button id="bAct" class="btn">Talk</button>
-<div id="hint" class="hud">Click to look around · WASD to walk · Shift to run</div>
+<button id="bJump" class="btn">Jump</button>
+<div id="vig"></div>
+<div id="quest" class="hud"></div>
+<div id="toast" class="hud"></div>
+<div id="dlg"></div>
+<div id="hint" class="hud">WASD walk · Shift run · Space jump · E interact</div>
 <div id="load">Isfahan<small id="loadmsg">Building the square…</small></div>
 <script type="module" src="/src/main.js"></script>
 </body>

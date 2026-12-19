@@ -54,7 +54,7 @@ export function createSky(scene) {
     const ld = up ? dir : dir.clone().multiplyScalar(-1).setY(Math.max(0.35, -dir.y)).normalize();
     sun.color.copy(l); sun.intensity = up ? 3.0 * THREE.MathUtils.smoothstep(alt, -0.02, 0.25) + 0.05 : 0.6;
     sun.position.copy(focus).addScaledVector(ld, 220); sun.target.position.copy(focus);
-    M.window.emissiveIntensity = night * 0.55; for (const m of M.shops) m.emissiveIntensity = 0.1 + night * 0.9; M.lamp.emissiveIntensity = night * 2.2;
+    M.window.emissiveIntensity = night * 0.55; for (const m of M.shops) m.emissiveIntensity = 0.1 + night * 0.9; if (M.house) M.house.emissiveIntensity = night * 1.1; M.lamp.emissiveIntensity = night * 2.2;
     dome.position.copy(focus).setY(0);
     return night;
   }

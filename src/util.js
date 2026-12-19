@@ -7,8 +7,11 @@ export const rad = (d) => (d * Math.PI) / 180;
 // ---------- collision registry (oriented boxes in the XZ plane) ----------
 export const colliders = [];
 /** Solid box: centre (x,z), half sizes (hw,hd), rotation about Y in radians. */
+const GRID = new Map(), GC = 40, gk = (cx, cz) => (cx + 2000) * 4000 + cz + 2000;
 export function solid(x, z, hw, hd, rot = 0) {
-  colliders.push({ x, z, hw, hd, c: Math.cos(rot), s: Math.sin(rot) });
+  const b = { x, z, hw, hd, c: Math.cos(rot), s: Math.sin(rot) }; colliders.push(b);
+  const R = Math.hypot(hw, hd) + 3;   // spatial hash: register in every 40 m cell the box may touch
+  for (let cx = Math.floor((x - R) / GC); cx <= Math.floor((x + R) / GC); cx++) for (let cz = Math.floor((z - R) / GC); cz <= Math.floor((z + R) / GC); cz++) { const k = gk(cx, cz); let l = GRID.get(k); if (!l) GRID.set(k, (l = [])); l.push(b); }
 }
 /** Add a solid in a rotated local frame (frame = {x,z,rot}). */
 export function solidIn(f, lx, lz, hw, hd, lrot = 0) {
@@ -17,7 +20,7 @@ export function solidIn(f, lx, lz, hw, hd, lrot = 0) {
 }
 export function collide(p, r) {
   for (let k = 0; k < 2; k++) {
-    for (const b of colliders) {
+    for (const b of GRID.get(gk(Math.floor(p.x / GC), Math.floor(p.z / GC))) || []) {
       const dx = p.x - b.x, dz = p.z - b.z;
       if (Math.abs(dx) > b.hw + b.hd + r + 1 || Math.abs(dz) > b.hw + b.hd + r + 1) continue;
       const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;

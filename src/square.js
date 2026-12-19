@@ -70,8 +70,8 @@ export function buildSquare(scene) {
   const bays = [];
   const nLong = Math.round((S - N) / BAY), nShort = Math.round((2 * W) / BAY);
   const shortScale = (2 * W) / (nShort * BAY);
-  sideBays(bays, -W, N, 0, 1, nLong, Math.PI / 2, (x, z) => z > 46 && z < 82);           // west, gap = Ali Qapu
-  sideBays(bays, W, N, 0, 1, nLong, -Math.PI / 2, (x, z) => z > 52 && z < 72);           // east, gap = Sheikh Lotfollah portal
+  sideBays(bays, -W, N, 0, 1, nLong, Math.PI / 2, (x, z) => (z > 46 && z < 82) || (z > -210 && z < -190.5));           // west, gap = Ali Qapu
+  sideBays(bays, W, N, 0, 1, nLong, -Math.PI / 2, (x, z) => (z > 52 && z < 72) || (z > -210 && z < -190.5));           // east, gap = Sheikh Lotfollah portal
   sideBays(bays, -W, N, shortScale, 0, nShort, 0, (x) => Math.abs(x + 2) < 14);          // north, gap = Qeysarieh
   sideBays(bays, -W, S, shortScale, 0, nShort, Math.PI, (x) => Math.abs(x) < 17);        // south, gap = Shah Mosque portal
   const bg = bayGeometry();
@@ -91,8 +91,8 @@ export function buildSquare(scene) {
     solid((x0 + x1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0) / 2 + 0.6, Math.abs(z1 - z0) / 2 + 0.6);
   };
   const b0 = 1.2; // facade thickness in front of the mass
-  run(-W - DEPTH, -W - b0, N - DEPTH, 46); run(-W - DEPTH, -W - b0, 82, S + DEPTH);
-  run(W + b0, W + DEPTH, N - DEPTH, 52); run(W + b0, W + DEPTH, 72, S + DEPTH);
+  run(-W - DEPTH, -W - b0, N - DEPTH, -210); run(-W - DEPTH, -W - b0, -190.5, 46); run(-W - DEPTH, -W - b0, 82, S + DEPTH);
+  run(W + b0, W + DEPTH, N - DEPTH, -210); run(W + b0, W + DEPTH, -190.5, 52); run(W + b0, W + DEPTH, 72, S + DEPTH);
   run(-W, -16, N - DEPTH, N - b0); run(12, W, N - DEPTH, N - b0);
   run(-W, -17, S + b0, S + DEPTH); run(17, W, S + b0, S + DEPTH);
   g.add(mesh(merge(roofs), M.brickDark));
@@ -117,7 +117,7 @@ export function buildSquare(scene) {
   const cyp = lathe([[0.001, 0], [0.75, 0.6], [0.85, 1.6], [0.6, 4.2], [0.3, 6.2], [0.001, 7.4]], 7);
   const trunkG = new THREE.CylinderGeometry(0.13, 0.2, 2.4, 6).translate(0, 1.2, 0);
   const rounds = [], cyps = [];
-  for (let z = N + 33; z < S - 12; z += 13) for (const x of [-66, 66]) { if (Math.abs(z - 62) < 22) continue; rounds.push([x, z]); }
+  for (let z = N + 33; z < S - 12; z += 13) for (const x of [-66, 66]) { if (Math.abs(z - 62) < 22 || Math.abs(z + 200) < 13) continue; rounds.push([x, z]); }
   for (let x = -52; x <= 52; x += 13) { if (Math.abs(x) > 12) { rounds.push([x, N + 16]); rounds.push([x, S - 16]); } }
   for (const [x, z] of [[-24, S - 6], [24, S - 6], [-66, 40], [-66, 88], [66, 46], [66, 78], [-20, N + 6], [16, N + 6]]) cyps.push([x, z]);
   const trunks = new THREE.InstancedMesh(trunkG, M.wood, rounds.length + cyps.length), crowns = new THREE.InstancedMesh(crown, M.leaf, rounds.length), cypM = new THREE.InstancedMesh(cyp, M.leaf, cyps.length);

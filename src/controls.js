@@ -1,9 +1,9 @@
 // Keyboard + mouse (pointer lock) and touch (left-side joystick, right-side drag to look, buttons).
 export function createControls(canvas) {
-  const st = { mx: 0, mz: 0, run: false, yaw: 0, pitch: 0, act: false, touch: false };
+  const st = { mx: 0, mz: 0, run: false, yaw: 0, pitch: 0, act: false, jump: false, touch: false };
   const keys = new Set();
   const clampPitch = () => (st.pitch = Math.max(-1.3, Math.min(1.3, st.pitch)));
-  addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'KeyE') st.act = true; });
+  addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'KeyE') st.act = true; if (e.code === 'Space') { st.jump = true; e.preventDefault(); } });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
   canvas.addEventListener('click', () => { if (!st.touch && document.pointerLockElement !== canvas) canvas.requestPointerLock?.()?.catch?.(() => {}); });
@@ -48,6 +48,7 @@ export function createControls(canvas) {
   const bRun = document.getElementById('bRun'), bAct = document.getElementById('bAct');
   bRun.addEventListener('touchstart', (e) => { runToggle = !runToggle; bRun.style.background = runToggle ? '#fff5' : ''; e.preventDefault(); });
   bAct.addEventListener('touchstart', (e) => { st.act = true; e.preventDefault(); });
+  document.getElementById('bJump').addEventListener('touchstart', (e) => { st.jump = true; e.preventDefault(); });
   st.poll = () => {
     let x = jx, z = jz;
     if (keys.has('KeyW') || keys.has('ArrowUp')) z -= 1;
@@ -58,7 +59,7 @@ export function createControls(canvas) {
     if (keys.has('ArrowRight')) st.yaw -= 0.03;
     const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
     st.mx = x; st.mz = z; st.run = runToggle || keys.has('ShiftLeft') || keys.has('ShiftRight');
-    const a = st.act; st.act = false; return a;
+    const a = st.act; st.act = false; st.jumped = st.jump; st.jump = false; return a;
   };
   return st;
 }

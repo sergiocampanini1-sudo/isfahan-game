@@ -21,6 +21,13 @@ export function inRiver(x, z) {
   return Math.sqrt(best) < hw + 0.8;
 }
 
+/** True within m metres of the river's edge (or in it). */
+export function nearRiver(x, z, m) {
+  let best = 1e9, hw = 0;
+  for (const s of SAMPLES) { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < best) { best = d; hw = s.hw; } }
+  return Math.sqrt(best) < hw + m;
+}
+
 function ribbon(a, b, ya, yb) {
   const pos = [], idx = [], uv = [];
   a.forEach((p, i) => { pos.push(p[0], ya, p[1], b[i][0], yb, b[i][1]); uv.push(i * 4, 0, i * 4, 1); if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k, k - 1, k + 1); } });

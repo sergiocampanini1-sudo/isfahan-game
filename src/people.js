@@ -59,6 +59,7 @@ export function spawnPerson(scene, roleName, x, z, opt = {}) {
   play(p, opt.anim || R.idle[0]); mixer.update(Math.random() * 3);
   people.push(p); return p;
 }
+export const playPerson = (p, n) => play(p, n);
 function play(p, n) {
   if (p.cur === n || !clips[n]) return;
   const a = (p.acts[n] ??= p.mixer.clipAction(clips[n])); a.reset().fadeIn(0.35).play(); if (p.cur) p.acts[p.cur].fadeOut(0.35); p.cur = n;
@@ -72,7 +73,7 @@ export function updatePeople(dt, player) {
     if (far > RANGE.anim && (p.skip = !p.skip)) continue;   // distant people animate at half rate
     if (far > RANGE.anim) dt *= 2;
     p.mixer.update(dt);
-    if (p.mode !== 'roam') continue;
+    if (p.mode !== 'roam' || p.talking) continue;
     if (p.target) {
       const dx = p.target.x - q.x, dz = p.target.y - q.z, d = Math.hypot(dx, dz);
       if (d < 0.5) { p.target = null; p.wait = Math.random() < 0.5 ? 0 : 3 + Math.random() * 9; if (p.wait) play(p, pick(p.R.idle)); continue; }
