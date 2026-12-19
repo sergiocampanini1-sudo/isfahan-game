@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Isfahan</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#101418;font-family:-apple-system,system-ui,sans-serif;color:#fff;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+  .hud{position:fixed;pointer-events:none;text-shadow:0 1px 3px #000a}
+  #place{top:calc(10px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));font-size:15px;font-weight:600}
+  #place small{display:block;font-weight:400;opacity:.85;font-size:12px;margin-top:2px}
+  #gear{pointer-events:auto;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:40px;height:40px;border-radius:20px;
+    border:0;background:#0006;color:#fff;font-size:20px}
+  #panel{position:fixed;top:56px;right:10px;background:#111c;backdrop-filter:blur(8px);border-radius:12px;padding:12px 14px;display:none;font-size:14px;min-width:210px}
+  #panel label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+  #panel button,#panel select{font-size:14px;border-radius:8px;border:0;padding:6px 10px;background:#fff2;color:#fff}
+  #stick{left:0;bottom:0;width:50%;height:60%;pointer-events:none}
+  #knobBase{position:fixed;width:110px;height:110px;border-radius:55px;border:2px solid #fff5;background:#0003;display:none;pointer-events:none}
+  #knob{position:absolute;left:30px;top:30px;width:50px;height:50px;border-radius:25px;background:#fff8}
+  .btn{position:fixed;pointer-events:auto;width:62px;height:62px;border-radius:31px;border:2px solid #fff6;background:#0005;color:#fff;font-size:13px;font-weight:600;display:none}
+  #bRun{right:calc(18px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
+  #bAct{right:calc(92px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
+  .touch #bRun{display:block}
+  #hint{left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:13px;opacity:.9;text-align:center;white-space:nowrap}
+  .touch #hint{display:none}
+  #load{position:fixed;inset:0;background:#0d1a2b;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;font-size:18px;transition:opacity .6s}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="place" class="hud"></div>
+<button id="gear" class="hud" aria-label="Settings">⚙</button>
+<div id="panel">
+  <label>Graphics <select id="q"><option value="high">High</option><option value="low">Low (older phones)</option></select></label>
+  <label>Time of day <input id="tod" type="range" min="0" max="24" step="0.25"></label>
+  <label>Clock runs <select id="spd"><option value="60">Normal</option><option value="600">Fast</option><option value="0">Stopped</option></select></label>
+  <label>Sound <button id="snd">Off</button></label>
+  <label><button id="reset">Back to the square</button></label>
+</div>
+<div id="knobBase"><div id="knob"></div></div>
+<button id="bRun" class="btn">Run</button>
+<button id="bAct" class="btn">Talk</button>
+<div id="hint" class="hud">Click to look around · WASD to walk · Shift to run</div>
+<div id="load">Isfahan<small id="loadmsg">Building the square…</small></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
