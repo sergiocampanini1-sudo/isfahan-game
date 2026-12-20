@@ -182,14 +182,19 @@ function arabesque(ground, stem, petals, size = 512, accent = '#2fb3c6') {
   for (let i = 0; i < 64; i++) { x.fillStyle = `rgba(${rnd() > 0.5 ? '255,255,255' : '0,0,30'},${rnd() * 0.07})`; x.fillRect(((i % 8) * size) / 8, (((i / 8) | 0) * size) / 8, size / 8, size / 8); }
   return c;
 }
-function bandTex(text) {
-  const c = canvas(1024, 128), x = c.getContext('2d');
-  x.fillStyle = '#14275e'; x.fillRect(0, 0, 1024, 128);
-  x.fillStyle = '#d8b34a'; x.fillRect(0, 0, 1024, 6); x.fillRect(0, 122, 1024, 6);
-  x.fillStyle = '#f4f1e6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
-  x.font = 'bold 78px "Geeza Pro","Noto Naskh Arabic","Traditional Arabic",serif';
-  x.fillText(text, 512, 66, 1000);
-  const t = tex(c, 1, 1); t.repeat.set(1, 1); return t;
+function bandTex() {
+  // White thuluth-style inscription on cobalt with a turquoise scroll behind it, as on the portal frames.
+  const W = 2048, H = 256, c = canvas(W, H), x = c.getContext('2d');
+  x.fillStyle = '#14246a'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#3fb7c4'; x.lineWidth = 5; x.lineCap = 'round';
+  for (let i = 0; i < 17; i++) { const cx = i * 128, up = i % 2 ? 1 : -1; x.beginPath(); x.arc(cx, H / 2 + up * 26, 62, 0, TAU); x.stroke(); x.fillStyle = '#e6c24e'; x.beginPath(); x.arc(cx + 62, H / 2 + up * 26, 9, 0, TAU); x.fill(); x.fillStyle = '#3fb7c4'; x.beginPath(); x.ellipse(cx + 20, H / 2 - up * 40, 16, 7, up * 0.6, 0, TAU); x.fill(); }
+  x.fillStyle = '#e9c85a'; x.fillRect(0, 0, W, 10); x.fillRect(0, H - 10, W, 10); x.fillStyle = '#f4f1e6'; x.fillRect(0, 14, W, 5); x.fillRect(0, H - 19, W, 5);
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
+  const font = '"Diwan Thuluth","Mishafi","DecoType Naskh","Geeza Pro","Noto Naskh Arabic","Traditional Arabic",serif';
+  x.font = `150px ${font}`; x.lineWidth = 9; x.strokeStyle = '#0c1648'; x.lineJoin = 'round';
+  const txt = 'بسم الله الرحمن الرحیم  ·  الله نور السماوات والأرض';
+  x.strokeText(txt, W / 2, H / 2 + 6, W - 60); x.fillStyle = '#fbf8ee'; x.fillText(txt, W / 2, H / 2 + 6, W - 60);
+  const t = tex(c, 1, 1); t.repeat.set(1, 1); t.anisotropy = 8; return t;
 }
 
 const TL = new THREE.TextureLoader();
@@ -252,7 +257,8 @@ export function initMaterials() {
   M.tileCream = S({ map: photoM('tile_cream', 7), roughness: 0.34 });
   M.tileNavy = S({ map: photoM('tile_navy', 4.5), roughness: 0.34 });
   M.tileYellow = S({ map: photoM('tile_panel', 4, 3.1), roughness: 0.38 });
-  M.band = S({ map: photoM('tile_band', 1, 1), roughness: 0.4 });
+  M.kufic = S({ map: photoM('tile_kufic', 1, 1), roughness: 0.35 });
+  M.band = S({ map: bandTex(), roughness: 0.4 });
   M.window = new THREE.MeshLambertMaterial({ color: 0x15110d, emissive: 0xc9843c, emissiveIntensity: 0 });
   M.shops = [0, 1, 2, 3].map((v) => { const t = shopTex(v); return new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffc98a, emissiveIntensity: 0.12 }); });
   M.leaf = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -263,7 +269,7 @@ export function initMaterials() {
 /** A flat panel carrying the inscription band, w metres wide, h high, facing +z. */
 export function bandPanel(w, h) {
   const g = new THREE.PlaneGeometry(w, h);
-  const uv = g.attributes.uv; const reps = Math.max(1, Math.round(w / (h * 4)));
+  const uv = g.attributes.uv; const reps = Math.max(1, Math.round(w / (h * 8)));
   for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * reps);
   return g;
 }

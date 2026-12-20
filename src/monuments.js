@@ -30,11 +30,12 @@ function pishtaq({ w, h, aw, jamb, rise, depth, face = M.tileBlue, inner = M.til
 /** Minaret: tiled tapering shaft, corbelled balcony, lantern and cap. */
 function minaret(h, r, mat = M.tileTurq) {
   const b = h * 0.8;
-  const shaft = lathe([[r, 0], [r * 0.82, b - 1.2], [r * 1.15, b - 0.6], [r * 1.6, b], [r * 1.6, b + 0.25]], 14, 6, h / 6);
+  const shaft = lathe([[r, 0], [r * 0.82, b - 1.2], [r * 1.15, b - 0.6], [r * 1.6, b], [r * 1.6, b + 0.25]], 14);
   const rail = lathe([[r * 1.55, b + 0.25], [r * 1.55, b + 1.3], [r * 1.45, b + 1.3], [r * 1.45, b + 0.25]], 14);
-  const lantern = lathe([[r * 0.62, b + 0.25], [r * 0.58, h * 0.93], [r * 0.8, h * 0.94], [r * 0.8, h * 0.95]], 12, 3, 2);
+  const lantern = lathe([[r * 0.62, b + 0.25], [r * 0.58, h * 0.93], [r * 0.8, h * 0.94], [r * 0.8, h * 0.95]], 12);
   const cap = place(lathe(domeProfile(r * 0.72, h * 0.05, 1.08, 8), 12), 0, h * 0.95, 0);
   const fin = lathe([[0.12, h], [0.3, h + 0.5], [0.08, h + 1.0], [0.2, h + 1.4], [0.001, h + 2.2]], 6);
+  for (const geo of [shaft, lantern]) { const p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 18, p.getY(i)); }   // one mirrored 18 m period round the shaft, height in metres
   const g = new THREE.Group();
   g.add(mesh(merge([shaft, lantern]), mat), mesh(rail, M.woodLight), mesh(cap, M.tileTurq), mesh(fin, M.gold, false));
   return g;
@@ -45,8 +46,9 @@ function dome({ r, drumH, domeH, bulge, mat, drumMat = M.tileNavy, windows = 0, 
   const drum = lathe([[r * 0.98, 0], [r * 0.98, drumH]], 32, Math.round(circ / 3), drumH / 3);
   g.add(mesh(drum, drumMat));
   // inscription ring round the drum
-  const ring = lathe([[r, drumH * 0.72], [r, drumH * 0.95]], 32, Math.max(2, Math.round(circ / 14)), 1);
-  g.add(mesh(ring, M.band, false));
+  const rh = drumH * 0.42, reps = Math.max(2, Math.round(circ / (rh * 2.25)));   // square-kufic panels, as on the real drums
+  const ring = lathe([[r, drumH * 0.52], [r, drumH * 0.94]], 32, reps % 2 ? reps + 1 : reps, 1);
+  g.add(mesh(ring, M.kufic, false));
   if (windows) {
     const ws = [];
     for (let i = 0; i < windows; i++) { const a = (i / windows) * TAU; ws.push(place(new THREE.ShapeGeometry(archShape(r * 0.2, drumH * 0.3, drumH * 0.16), 5), 0, drumH * 0.14, r * 0.985, 0).rotateY(a)); }
