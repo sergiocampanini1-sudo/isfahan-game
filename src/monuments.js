@@ -5,8 +5,15 @@ import geo from './geo.json';
 
 // ---------- shared building blocks ----------
 /** Pishtaq / iwan: tall rectangular frame around a deep pointed-arch recess. Faces +z, base centre at origin. */
-function pishtaq({ w, h, aw, jamb, rise, depth, face = M.tileBlue, inner = M.tileNavy, door = null, band = true }) {
+function pishtaq({ w, h, aw, jamb, rise, depth, face = M.tileBlue, inner = M.tileNavy, door = null, band = true, photo = null, dado = 0 }) {
   const g = new THREE.Group();
+  if (photo) {
+    // the front is a straightened photograph of the real portal; the same photograph on the back wall shows the vault through the arch
+    g.add(mesh(archWall(w, h, depth, [{ w: aw, jamb, rise }], 16), [photo, inner]));
+    const back = mesh(archWall(aw + 0.6, jamb + rise + 0.3, 0.5, [], 4), [photo, inner]); back.position.z = -depth + 0.5; g.add(back);
+    if (dado) for (const s of [-1, 1]) g.add(mesh(box((w - aw) / 2 + 0.1, dado, 0.14, s * (aw / 2 + (w - aw) / 4), 0, 0.02), M.stone));
+    return g;
+  }
   g.add(mesh(archWall(w, h, depth, [{ w: aw, jamb, rise }], 12), face));
   // back wall of the recess, with an optional doorway
   const backHoles = door ? [{ w: door.w, jamb: door.h * 0.62, rise: door.h * 0.38 }] : [];
@@ -27,6 +34,13 @@ function pishtaq({ w, h, aw, jamb, rise, depth, face = M.tileBlue, inner = M.til
   }
   return g;
 }
+/** Surface of revolution carrying an unwrapped photograph: u runs `tiles` times round (mirrored), v follows height. */
+function photoRing(profile, mat, tiles = 4) {
+  const g = new THREE.LatheGeometry(profile.map((p) => new THREE.Vector2(p[0], p[1])), 48);
+  const uv = g.attributes.uv, pos = g.attributes.position, y0 = profile[0][1], y1 = profile[profile.length - 1][1];
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * tiles, (pos.getY(i) - y0) / (y1 - y0));
+  return mesh(g, mat);
+}
 /** Minaret: tiled tapering shaft, corbelled balcony, lantern and cap. */
 function minaret(h, r, mat = M.tileTurq) {
   const b = h * 0.8;
@@ -40,7 +54,7 @@ function minaret(h, r, mat = M.tileTurq) {
   g.add(mesh(merge([shaft, lantern]), mat), mesh(rail, M.woodLight), mesh(cap, M.tileTurq), mesh(fin, M.gold, false));
   return g;
 }
-function dome({ r, drumH, domeH, bulge, mat, drumMat = M.tileNavy, windows = 0, y = 0 }) {
+function dome({ r, drumH, domeH, bulge, mat, drumMat = M.tileNavy, windows = 0, y = 0, photo = null }) {
   const g = new THREE.Group();
   const circ = TAU * r;
   const drum = lathe([[r * 0.98, 0], [r * 0.98, drumH]], 32, Math.round(circ / 3), drumH / 3);
@@ -48,14 +62,14 @@ function dome({ r, drumH, domeH, bulge, mat, drumMat = M.tileNavy, windows = 0, 
   // inscription ring round the drum
   const rh = drumH * 0.42, reps = Math.max(2, Math.round(circ / (rh * 2.25)));   // square-kufic panels, as on the real drums
   const ring = lathe([[r, drumH * 0.52], [r, drumH * 0.94]], 32, reps % 2 ? reps + 1 : reps, 1);
-  g.add(mesh(ring, M.kufic, false));
+  if (photo) g.add(photoRing([[r * 1.005, drumH - photo.strip], [r * 1.005, drumH]], photo.drum)); else g.add(mesh(ring, M.kufic, false));
   if (windows) {
     const ws = [];
     for (let i = 0; i < windows; i++) { const a = (i / windows) * TAU; ws.push(place(new THREE.ShapeGeometry(archShape(r * 0.2, drumH * 0.3, drumH * 0.16), 5), 0, drumH * 0.14, r * 0.985, 0).rotateY(a)); }
     g.add(mesh(merge(ws), M.window, false));
   }
   const d = place(lathe(domeProfile(r, domeH, bulge, 20), 32, Math.round(circ / 6), 3), 0, drumH, 0);
-  g.add(mesh(d, mat));
+  if (photo) { const pd = photoRing(domeProfile(r, domeH, bulge, 28), photo.dome); pd.position.y = drumH; g.add(pd); } else g.add(mesh(d, mat));
   const top = drumH + domeH;
   g.add(mesh(lathe([[0.25, top - 0.3], [0.6, top + 0.6], [0.15, top + 1.3], [0.4, top + 1.9], [0.001, top + 3.2]], 8), M.gold, false));
   g.position.y = y;
@@ -120,9 +134,9 @@ export function buildShahMosque(scene) {
   // ----- entrance portal on the square (square frame, facing north) -----
   const P = new THREE.Group(); scene.add(P);
   const pz = S + 10; // portal face, set back in a forecourt
-  const portal = pishtaq({ w: 20, h: 27.5, aw: 11.5, jamb: 13, rise: 7.5, depth: 10, door: { w: 4.4, h: 7.5 } });
+  const portal = pishtaq({ w: 20, h: 27.5, aw: 14.2, jamb: 16.2, rise: 7.4, depth: 10, inner: M.tileBlue, photo: M.shahPortal, dado: 1.5 });   // arch measured off the photograph
   portal.rotation.y = Math.PI; portal.position.set(0, 0, pz); P.add(portal);
-  solid(-6.1, pz + 5, 3.9, 5); solid(6.1, pz + 5, 3.9, 5);
+  for (const s of [-1, 1]) { solid(s * 8.55, pz + 5, 1.45, 5); solid(s * 4.65, pz + 9.75, 2.45, 0.4); }
   for (const s of [-1, 1]) {
     // portal minarets: 42 m in Persian sources (33.5 m in English Wikipedia)
     const mn = minaret(42, 1.75); mn.position.set(s * 8.4, 0, pz + 1.8); P.add(mn);
@@ -165,13 +179,13 @@ export function buildLotfollah(scene) {
   ch.add(mesh(box(23, 14, 23), M.brick));
   // octagonal zone of transition, then drum with 16 windows, then the low cream dome: 32 m to the top
   const oct = new THREE.CylinderGeometry(11.9, 12.4, 2.5, 8); oct.translate(0, 15.25, 0); oct.rotateY(TAU / 16); ch.add(mesh(oct, M.brick));
-  ch.add(dome({ r: 11, drumH: 5.5, domeH: 10, bulge: 1.0, mat: M.tileCream, drumMat: M.tileNavy, windows: 16, y: 16.5 }));
+  ch.add(dome({ r: 11, drumH: 5.5, domeH: 10, bulge: 1.0, mat: M.tileCream, drumMat: M.tileNavy, windows: 16, y: 16.5, photo: { dome: M.lotfDome, drum: M.lotfDrum, strip: 1.67 } }));
   solidIn(DC, 0, 0, 11.8, 11.8);
   solid(98, 62, 11, 14);
   // portal: recessed in the arcade, raised on four steps
   const steps = []; for (let i = 0; i < 4; i++) steps.push(box(2.4 - i * 0.45, 0.17, 15, W + 1.2 + (2.4 - i * 0.45) / 2 + i * 0.45, i * 0.17, pzc));
   g.add(mesh(merge(steps), M.stone));
-  const portal = pishtaq({ w: 15, h: 17, aw: 8.5, jamb: 7.5, rise: 5, depth: 5.5, face: M.tileBlue, inner: M.tileYellow, door: { w: 3, h: 5 } });
+  const portal = pishtaq({ w: 14.6, h: 11.25, aw: 6.75, jamb: 6.45, rise: 3.2, depth: 4.5, inner: M.tileBlue, photo: M.lotfPortal });   // proportions measured off a frontal photograph
   portal.rotation.y = -Math.PI / 2; portal.position.set(W + 3.2, 0.68, pzc); g.add(portal);
   // flanking wall panels joining the portal to the arcade
   for (const s of [-1, 1]) { const p = mesh(archWall(4, SQ.H, 0.9, [{ w: 2.4, jamb: 2.4, rise: 1.4 }, { w: 2.4, jamb: 2, rise: 1.3, y: 6.1 }], 5), M.brick); p.rotation.y = -Math.PI / 2; p.position.set(W + 0.2, 0, pzc + s * 8.5 + (s > 0 ? 1 : -1)); g.add(p); }

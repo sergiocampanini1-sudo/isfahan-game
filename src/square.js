@@ -3,17 +3,16 @@ import { lowSolid, crownGeo, leafy, worldUV, M, archWall, box, merge, mesh, plac
 import geo from './geo.json';
 
 // Naqsh-e Jahan, inside the arcade fronts: 520 m x 160 m (see NOTES.md for the source disagreement).
-export const SQ = { W: 80, N: -262, S: 258, BAY: 6.5, H1: 5.6, H: 11.2, DEPTH: 12 };
+export const SQ = { W: 80, N: -262, S: 258, BAY: 5.6, H1: 5.6, H: 11.2, DEPTH: 12 };
 
 function bayGeometry() {
-  const { BAY, H1, H } = SQ;
+  // openings measured off the photograph that is mapped onto the front (M.bay): shop arch below, balconied niche above
+  const { BAY, H } = SQ;
   const wall = archWall(BAY, H, 0.9, [
-    { w: 4.3, jamb: 2.5, rise: 1.9, y: 0 },
-    { w: 4.3, jamb: 2.0, rise: 1.8, y: H1 + 0.5 },
-  ], 6);
-  const parapet = box(BAY, 0.5, 1.1, 0, H, -0.45);
-  const cornice = box(BAY, 0.25, 1.0, 0, H1 + 0.1, -0.45);
-  return merge([wall, parapet, cornice]);
+    { w: 4.3, jamb: 2.8, rise: 1.47, y: 0 },
+    { w: 4.2, jamb: 2.76, rise: 1.68, y: 6.2 },
+  ], 8);
+  return { wall, trim: box(BAY, 0.5, 1.1, 0, H, -0.45) };
 }
 
 function sideBays(list, x0, z0, dx, dz, n, rot, skip) {
@@ -75,14 +74,14 @@ export function buildSquare(scene) {
   sideBays(bays, -W, N, shortScale, 0, nShort, 0, (x) => Math.abs(x + 2) < 14);          // north, gap = Qeysarieh
   sideBays(bays, -W, S, shortScale, 0, nShort, Math.PI, (x) => Math.abs(x) < 17);        // south, gap = Shah Mosque portal
   const bg = bayGeometry();
-  const inst = new THREE.InstancedMesh(bg, M.brick, bays.length);
+  const inst = new THREE.InstancedMesh(bg.wall, [M.bay, M.brick], bays.length);
+  const trim = new THREE.InstancedMesh(bg.trim, M.brick, bays.length);
   const backG = new THREE.PlaneGeometry(BAY, H); backG.translate(0, H / 2, -1.05);
-  const backs = M.shops.map((m, v) => new THREE.InstancedMesh(backG, m, Math.ceil(bays.length / 4) + 1)); const bc = [0, 0, 0, 0];
+  const backs = new THREE.InstancedMesh(backG, M.bayBack, bays.length);
   const d = new THREE.Object3D();
-  bays.forEach((b, i) => { d.position.set(b.x, 0, b.z); d.rotation.y = b.rot; d.updateMatrix(); inst.setMatrixAt(i, d.matrix); const v = (i * 7 + ((i / 3) | 0)) % 4; backs[v].setMatrixAt(bc[v]++, d.matrix); });
-  backs.forEach((b, v) => { b.count = bc[v]; });
-  inst.castShadow = inst.receiveShadow = true;
-  g.add(inst, ...backs);
+  bays.forEach((b, i) => { d.position.set(b.x, 0, b.z); d.rotation.y = b.rot; d.updateMatrix(); inst.setMatrixAt(i, d.matrix); trim.setMatrixAt(i, d.matrix); backs.setMatrixAt(i, d.matrix); });
+  inst.castShadow = inst.receiveShadow = true; trim.castShadow = true; backs.receiveShadow = true;
+  g.add(inst, trim, backs);
 
   // roofs / building mass behind the arcade fronts + collision
   const roofs = [];

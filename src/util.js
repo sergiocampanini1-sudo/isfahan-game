@@ -323,7 +323,7 @@ export function initMaterials() {
   M.plaster = L({ color: 0xe6dcc6 });
   M.dark = L({ color: 0x1d1a17 });
   M.gold = S({ color: 0xd9b24a, metalness: 0.8, roughness: 0.35 });
-  M.hedge = L({ color: 0x2f5a2a });
+  M.hedge = L({ map: photo('leafy_grass_diff', 1.6), color: 0x6f9a55 });
   M.tileBlue = S({ map: photoM('tile_blue', 3.4), roughness: 0.32 });
   M.tileTurq = S({ map: photoM('tile_turq', 9, 4.5), roughness: 0.28 });
   M.tileCream = S({ map: photoM('tile_cream', 7), roughness: 0.34 });
@@ -333,8 +333,15 @@ export function initMaterials() {
   M.band = S({ map: bandTex(), roughness: 0.4 });
   M.window = new THREE.MeshLambertMaterial({ color: 0x15110d, emissive: 0xc9843c, emissiveIntensity: 0 });
   M.shops = [0, 1, 2, 3].map((v) => { const t = shopTex(v); return new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffc98a, emissiveIntensity: 0.12 }); });
+  // straightened photographs of the real facades, mapped in metres (see tools/warp.py and CREDITS.md)
+  const fac = (name, w, h, extra = {}) => { const t = TL.load(`${import.meta.env.BASE_URL}tex/${name}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (w) { t.repeat.set(1 / w, 1 / h); t.offset.set(0.5, 0); } return new THREE.MeshLambertMaterial({ map: t, ...extra }); };
+  M.bay = fac('bay', 5.6, 11.2);
+  M.bayBack = fac('bay'); M.bayBack.emissiveMap = M.bayBack.map; M.bayBack.emissive = new THREE.Color(0xffc98a); M.bayBack.emissiveIntensity = 0.1; M.shops.push(M.bayBack);
+  M.shahPortal = fac('shah_portal', 20, 27.5, { color: new THREE.Color(2.1, 2.1, 2.1) }); M.shahPortal.emissiveMap = M.shahPortal.map; M.shahPortal.emissive = new THREE.Color(0x8090b0); M.shahPortal.emissiveIntensity = 0.25; M.lotfPortal = fac('lotf_portal', 14.6, 11.25);
+  M.lotfDome = fac('lotf_dome', 0, 0, { color: new THREE.Color(1.35, 1.3, 1.2) }); M.lotfDrum = fac('lotf_drum');
+  for (const m of [M.lotfDome, M.lotfDrum]) m.map.wrapS = THREE.MirroredRepeatWrapping;
   const lt = leafTex();
-  M.leaf = new THREE.MeshLambertMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, color: new THREE.Color(1.7, 1.7, 1.7) });
+  M.leaf = new THREE.MeshLambertMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, color: new THREE.Color(1.05, 1.12, 0.82) });
   M.leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lt, alphaTest: 0.45 });
   M.mountain = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
   M.ground = S({ map: photo('sand_diff', 7), normalMap: photo('sand_nor', 7, false), roughness: 1, color: new THREE.Color(1.55, 1.42, 1.22) });

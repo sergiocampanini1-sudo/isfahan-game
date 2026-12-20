@@ -16,6 +16,11 @@
 ## Car (CC0)
 - `public/models/sedan.glb`: "Car" by Quaternius, via poly.pizza
 
+## Facade photographs (Unsplash licence), straightened with tools/warp.py
+- `shah_portal.jpg`: Shah Mosque entrance by AmirHadi Manavi Moghadam
+- `bay.jpg`, `lotf_dome.jpg`, `lotf_drum.jpg`: Naqsh-e Jahan arcade and Sheikh Lotfollah dome by Ali HSFT
+- `lotf_portal.jpg`: Sheikh Lotfollah portal by Arash Ranjbar
+
 ## Other
 - Brick, paving and grass textures: Poly Haven (CC0)
 - Street and building footprints: (c) OpenStreetMap contributors (ODbL)
