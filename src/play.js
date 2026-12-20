@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { collide, M, mesh, box } from './util.js';
+import { collide, blocked, M, mesh, box } from './util.js';
 import { animals, playAnimal } from './animals.js';
 import { people, spawnPerson, playPerson } from './people.js';
 import { inRiver } from './river.js';
@@ -102,18 +102,24 @@ export function createPlay({ scene, camera, ctl, pos, save, clock }) {
     const moving = Math.abs(ctl.mx) + Math.abs(ctl.mz) > 0.1;
     if (S.mode === 'foot') {
       if (!S.dlg) {
-        const sp = ctl.run ? 6.2 : 2.6, s = Math.sin(ctl.yaw), c = Math.cos(ctl.yaw);
+        const sp = ctl.run ? 6.6 : 3.4, s = Math.sin(ctl.yaw), c = Math.cos(ctl.yaw);
         step(pos, 0.45, pos.x + (ctl.mx * c + ctl.mz * s) * sp * dt, pos.z + (-ctl.mx * s + ctl.mz * c) * sp * dt);
         if (jump && S.y === 0) S.vy = 4.8;
       }
       S.vy -= 13 * dt; S.y = Math.max(0, S.y + S.vy * dt); if (S.y === 0) S.vy = 0;
-      const bob = moving && S.y === 0 && !S.dlg ? Math.sin(tt * (ctl.run ? 13 : 8)) * 0.035 : 0;
-      camera.position.set(pos.x, 1.68 + S.y + bob, pos.z); camera.rotation.set(ctl.pitch, ctl.yaw, 0);
+      const me = player();
+      if (me) {
+        const r = me.root; r.visible = true; r.position.set(pos.x, S.y, pos.z);
+        if (moving && !S.dlg) { let dy = Math.atan2(-(ctl.mx * Math.cos(ctl.yaw) + ctl.mz * Math.sin(ctl.yaw)), -(-ctl.mx * Math.sin(ctl.yaw) + ctl.mz * Math.cos(ctl.yaw))) + Math.PI - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.rotation.y += dy * Math.min(1, dt * 11); }
+        const an = S.y > 0.05 ? 'Jump_Loop' : S.dlg ? 'Idle_Talking_Loop' : !moving ? 'Idle_Loop' : ctl.run ? 'Sprint_Loop' : 'Jog_Fwd_Loop';
+        playPerson(me, an); me.mixer.update(dt);
+      }
+      follow(pos.x, 1.5 + S.y, pos.z, 4.3, 0.55);
       const n = S.dlg ? null : nearest(); setPrompt(n && n.label);
       if (act && n && !S.dlg) {
         if (n.kind === 'talk') talk(n.o);
         else if (n.kind === 'horse') { S.mode = 'horse'; S.horse = n.o; n.o.ridden = true; n.o.target = null; S.v = 0; ctl.yaw = n.o.root.rotation.y + Math.PI; ctl.pitch = -0.1; mountAvatar(n.o); }
-        else { S.mode = 'car'; S.car = n.o; S.off = 0; ctl.yaw = S.lastYaw = n.o.root.rotation.y + Math.PI; ctl.pitch = -0.08; }
+        else { if (S.avatar) S.avatar.root.visible = false; S.mode = 'car'; S.car = n.o; S.off = 0; ctl.yaw = S.lastYaw = n.o.root.rotation.y + Math.PI; ctl.pitch = -0.08; }
         S.prompt = '?'; 
       }
     } else if (S.mode === 'horse') {
@@ -125,10 +131,9 @@ export function createPlay({ scene, camera, ctl, pos, save, clock }) {
       if (jump && S.y === 0) S.vy = 5.6; S.vy -= 13 * dt; S.y = Math.max(0, S.y + S.vy * dt); if (S.y === 0) S.vy = 0; p.y = S.y;
       const sp = Math.abs(S.v), an = sp < 0.3 ? a.K.idle[0] : sp < 5.5 ? 'Walk' : 'Gallop'; playAnimal(a, an); a.acts[an].timeScale = sp < 0.3 ? 1 : sp < 5.5 ? Math.max(0.6, sp / 1.6) : Math.max(0.8, sp / 9);
       pos.set(p.x, 0, p.z); if (S.avatar) S.avatar.mixer.update(dt);
-      const cy = ctl.yaw, pt = Math.max(-0.5, Math.min(0.5, ctl.pitch));
-      camera.position.set(p.x + Math.sin(cy) * 5.2, 3.0 + S.y - pt * 3, p.z + Math.cos(cy) * 5.2); camera.rotation.set(pt - 0.14, cy, 0);
+      follow(p.x, 2.3 + S.y, p.z, 6.2, 0);
       setPrompt('Get off');
-      if (act && S.y === 0) { a.ridden = false; a.home.set(p.x, p.z); a.wait = 4; playAnimal(a, a.K.idle[0]); a.acts[a.K.idle[0]].timeScale = 1; if (S.avatar) a.root.remove(S.avatar.root); S.mode = 'foot'; pos.set(p.x + Math.cos(h) * 1.5, 0, p.z - Math.sin(h) * 1.5); collide(pos, 0.45); ctl.pitch = 0; S.prompt = '?'; }
+      if (act && S.y === 0) { a.ridden = false; a.home.set(p.x, p.z); a.wait = 4; playAnimal(a, a.K.idle[0]); a.acts[a.K.idle[0]].timeScale = 1; unmount(); S.mode = 'foot'; pos.set(p.x + Math.cos(h) * 1.5, 0, p.z - Math.sin(h) * 1.5); collide(pos, 0.45); ctl.pitch = 0; S.prompt = '?'; }
     } else {
       const c = S.car, p = c.root.position, thr = -ctl.mz, max = ctl.run ? 30 : 19;
       c.v += thr * (thr * c.v >= 0 ? 6.5 : 16) * dt; c.v -= c.v * 0.25 * dt; if (!thr) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 3 * dt);
@@ -138,19 +143,34 @@ export function createPlay({ scene, camera, ctl, pos, save, clock }) {
       for (const w of c.wheels) w.rotation.x += (c.v * dt) / 0.31;
       pos.set(p.x, 0, p.z);
       S.off += ctl.yaw - S.lastYaw; if (Math.abs(c.v) > 1) S.off -= S.off * Math.min(1, dt * 1.4);
-      const cy = ctl.yaw = S.lastYaw = h + Math.PI + S.off, pt = Math.max(-0.45, Math.min(0.4, ctl.pitch));
-      camera.position.set(p.x + Math.sin(cy) * 7.4, 2.8 - pt * 3, p.z + Math.cos(cy) * 7.4); camera.rotation.set(pt - 0.12, cy, 0);
+      ctl.yaw = S.lastYaw = h + Math.PI + S.off; follow(p.x, 1.7, p.z, 7.6, 0);
       setPrompt('Get out');
       if (act && Math.abs(c.v) < 4) { c.v = 0; S.mode = 'foot'; pos.set(p.x + Math.cos(h) * 1.7, 0, p.z - Math.sin(h) * 1.7); collide(pos, 0.45); ctl.pitch = 0; S.prompt = '?'; }
     }
   }
+  /** The player's own character: one rigged person, shown from behind on foot, seated when riding, hidden in the car. */
+  function player() {
+    if (S.avatar) return S.avatar;
+    try { S.avatar = spawnPerson(scene, 'student', pos.x, pos.z, { mode: 'stand', beard: false, anim: 'Idle_Loop', face: ctl.yaw + Math.PI }); people.splice(people.indexOf(S.avatar), 1); S.avatar.meshes.forEach((m) => (m.castShadow = true)); } catch (e) { S.avatar = null; }
+    return S.avatar;
+  }
   function mountAvatar(a) {
-    try {
-      if (!S.avatar) { S.avatar = spawnPerson(scene, 'student', 0, 0, { mode: 'stand', beard: false, anim: 'Sitting_Idle_Loop' }); people.splice(people.indexOf(S.avatar), 1); S.avatar.meshes.forEach((m) => (m.castShadow = true)); }
-      const r = S.avatar.root; r.visible = true; r.position.set(0, a.kind === 'donkey' ? 0.62 : 1.02, -0.18); r.rotation.set(0, 0, 0); a.root.add(r);
-    } catch (e) { S.avatar = null; }
+    const me = player(); if (!me) return;
+    const r = me.root; r.position.set(0, a.kind === 'donkey' ? 0.62 : 1.02, -0.18); r.rotation.set(0, 0, 0); a.root.add(r); playPerson(me, 'Sitting_Idle_Loop');
+  }
+  const unmount = () => { if (S.avatar) { scene.add(S.avatar.root); S.avatar.root.rotation.set(0, ctl.yaw + Math.PI, 0); } };
+  // Orbit camera: looks at a point above the subject from behind, pulls in when a wall is in the way.
+  const cp = new THREE.Vector3(), probe = { x: 0, z: 0 }; let camD = 4;
+  function follow(x, y, z, dist, side) {
+    const pt = Math.max(-1.1, Math.min(0.5, ctl.pitch)), cy = ctl.yaw, ch = Math.cos(pt), sx = Math.cos(cy) * side, sz = -Math.sin(cy) * side;
+    const dx = Math.sin(cy) * ch, dyv = -Math.sin(pt), dz = Math.cos(cy) * ch;
+    let d = dist;
+    for (let t = 0.6; t <= dist; t += 0.3) { if (y + dyv * t < 10 && blocked(x + sx + dx * t, z + sz + dz * t)) { d = Math.max(1.1, t - 0.45); break; } }
+    camD += (d - camD) * (d < camD ? 1 : 0.08);
+    cp.set(x + sx + dx * camD, Math.max(0.35, y + 0.15 + dyv * camD + Math.max(0, 2.2 - camD) * 0.25), z + sz + dz * camD);
+    camera.position.copy(cp); camera.rotation.set(pt, cy, 0);
   }
   /** Leave any horse or car, e.g. before a fast-travel jump. */
-  function reset() { if (S.mode === 'horse') { S.horse.ridden = false; if (S.avatar) S.horse.root.remove(S.avatar.root); S.horse.root.position.y = 0; } if (S.car) S.car.v = 0; S.mode = 'foot'; S.y = 0; S.prompt = '?'; }
+  function reset() { if (S.mode === 'horse') { S.horse.ridden = false; unmount(); S.horse.root.position.y = 0; } if (S.car) S.car.v = 0; S.mode = 'foot'; S.y = 0; S.prompt = '?'; }
   return { update, reset, state: S, cars };
 }

@@ -8,6 +8,11 @@ import { populateSquare, updateAnimals } from './animals.js';
 import { buildRiver, inRiver, SIO, KHAJU } from './river.js';
 import { buildCity } from './city.js';
 import { createPlay } from './play.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { populatePeople, updatePeople, people, RANGE } from './people.js';
 
 const SAVE_KEY = 'isfahan-save-v1';
@@ -20,7 +25,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isPhone, powerPre
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(68, 1, 0.15, 7000);
+const camera = new THREE.PerspectiveCamera(68, 1, 0.3, 7000);
 camera.rotation.order = 'YXZ';
 
 initMaterials();
@@ -35,6 +40,16 @@ const ctl = createControls(canvas);
 ctl.yaw = save.yaw;
 const pos = new THREE.Vector3(save.x, 0, save.z);
 
+// Laptop, high quality: ambient occlusion (soft contact shadows in every arch and corner) and a little bloom on bright tiles and lamps.
+let composer = null, gtao = null;
+function buildComposer() {
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+  composer = new EffectComposer(renderer, rt);
+  composer.addPass(new RenderPass(scene, camera));
+  gtao = new GTAOPass(scene, camera, 4, 4); gtao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.2, scale: 1.15, samples: 8 }); gtao.blendIntensity = 0.9; composer.addPass(gtao);
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.1, 0.4, 1.0));
+  composer.addPass(new OutputPass());
+}
 function applyQuality() {
   const low = save.quality === 'low';
   renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : isPhone ? 1.5 : 2));
@@ -44,10 +59,11 @@ function applyQuality() {
   sky.sun.shadow.mapSize.set(isPhone ? 1024 : 2048, isPhone ? 1024 : 2048);
   sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null;
   scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  if (!low && !isPhone && !composer) buildComposer();
   resize();
 }
 function resize() {
-  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.setSize(innerWidth, innerHeight, false); if (composer) { composer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.5)); composer.setSize(innerWidth, innerHeight); }
   camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 78 : 66; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
@@ -90,11 +106,13 @@ function tick() {
   play.update(dt, act, ctl.jumped);
   const fr = window.__game.free; if (fr) { camera.position.set(fr[0], fr[1], fr[2]); camera.lookAt(fr[3], fr[4], fr[5]); }
   save.hour = (save.hour + (dt * save.speed) / 3600) % 24;
-  const night = sky.update(save.hour, pos);
-  M.water.opacity = 0.86 - night * 0.2; sq.jetMat.color.setScalar(1 - night * 0.75);
+  const night = sky.update(save.hour, pos, renderer, clock.elapsedTime);
+  M.water.normalMap.offset.set(clock.elapsedTime * 0.02, clock.elapsedTime * 0.013);
+   sq.jetMat.color.setScalar(1 - night * 0.75);
   sq.jetMesh.scale.y = 1 + Math.sin(clock.elapsedTime * 3) * 0.06;
   updateAnimals(dt, pos); updatePeople(dt, pos);
-  renderer.render(scene, camera);
+  const post = composer && save.quality !== 'low'; sky.uniforms.post.value = post ? 1 : 0;
+  if (post) composer.render(); else renderer.render(scene, camera);
   hud();
   saveT += dt; if (saveT > 3) { saveT = 0; Object.assign(save, { x: pos.x, z: pos.z, yaw: ctl.yaw }); localStorage.setItem(SAVE_KEY, JSON.stringify(save)); $('tod').value = save.hour; }
   // drop to low graphics automatically if a phone cannot keep up

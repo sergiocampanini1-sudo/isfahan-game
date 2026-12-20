@@ -18,6 +18,13 @@ export function solidIn(f, lx, lz, hw, hd, lrot = 0) {
   const c = Math.cos(f.rot), s = Math.sin(f.rot);
   solid(f.x + lx * c + lz * s, f.z - lx * s + lz * c, hw, hd, f.rot + lrot);
 }
+/** A solid too low to block the view (pool rim, hedges, posts, tree trunks). */
+export function lowSolid(x, z, hw, hd, rot = 0) { solid(x, z, hw, hd, rot); colliders[colliders.length - 1].low = true; }
+/** Is this point inside something tall enough to hide the camera's view? */
+export function blocked(x, z) {
+  for (const b of GRID.get(gk(Math.floor(x / GC), Math.floor(z / GC))) || []) { if (b.low) continue; const dx = x - b.x, dz = z - b.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) < b.hw + 0.3 && Math.abs(lz) < b.hd + 0.3) return true; }
+  return false;
+}
 export function collide(p, r) {
   for (let k = 0; k < 2; k++) {
     for (const b of GRID.get(gk(Math.floor(p.x / GC), Math.floor(p.z / GC))) || []) {
@@ -119,7 +126,7 @@ export function mesh(g, mat, shadow = true) {
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 let seed = 7;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-function tex(c, metres, metresV) {
+export function tex(c, metres, metresV) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(1 / metres, 1 / (metresV || metres));
@@ -210,6 +217,54 @@ function photoM(name, mU, mV) {
   t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.repeat.set(1 / mU, 1 / (mV || mU)); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
+export function noiseTex(base, amp, n) {
+  const c = canvas(256, 256), x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < n; i++) { const v = Math.random() < 0.5 ? 0 : 255; x.fillStyle = `rgba(${v},${v},${v},${(Math.random() * amp) / 255})`; const r = 1 + Math.random() * 9; x.beginPath(); x.ellipse(Math.random() * 256, Math.random() * 256, r, r * (0.4 + Math.random()), Math.random() * 3, 0, TAU); x.fill(); }
+  return c;
+}
+/** A cluster of leaves on a transparent ground; one card of a tree crown. */
+function leafTex() {
+  const c = canvas(256, 256), x = c.getContext('2d');
+  const leaf = (px, py, r, a, col) => { x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = col; x.beginPath(); x.moveTo(0, -r); x.quadraticCurveTo(r * 0.62, -r * 0.2, 0, r); x.quadraticCurveTo(-r * 0.62, -r * 0.2, 0, -r); x.fill(); x.restore(); };
+  for (let i = 0; i < 1500; i++) {
+    const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * 112, px = 128 + Math.cos(a) * d, py = 128 + Math.sin(a) * d, l = 118 + Math.random() * 120 - d * 0.25;
+    leaf(px, py, 5 + Math.random() * 5, Math.random() * TAU, `rgb(${l * 0.86 | 0},${l | 0},${l * 0.62 | 0})`);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+/** Leafy crown made of many leaf cards with outward normals, so it shades like one soft volume. kind: 'ball' (unit radius) or 'cypress' (7.4 tall). */
+export function crownGeo(kind = 'ball', seed = 1) {
+  let sd = seed * 7919; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const pos = [], nor = [], uv = [], idx = [], n = (kind === 'ball' ? 72 : 80) * (PHONE ? 0.55 : 1) | 0;
+  const prof = (y) => (y < 1.6 ? 0.25 + 0.6 * (y / 1.6) : 0.85 * (1 - ((y - 1.6) / 5.8) ** 1.4)) + 0.05;
+  const c = new THREE.Vector3(), nn = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    let size;
+    if (kind === 'ball') { const th = R() * TAU, ph = Math.acos(1 - R() * 1.8), r = 0.6 + R() * 0.4; c.set(Math.sin(ph) * Math.cos(th) * r, Math.cos(ph) * r * 0.85, Math.sin(ph) * Math.sin(th) * r); nn.copy(c).normalize(); size = 0.44 + R() * 0.22; }
+    else { const y = 0.3 + R() * 6.9, th = R() * TAU, r = prof(y) * 0.8; c.set(Math.cos(th) * r, y, Math.sin(th) * r); nn.set(Math.cos(th), 0.35, Math.sin(th)).normalize(); size = 0.5 + R() * 0.25; }
+    u.set(R() - 0.5, R() - 0.5, R() - 0.5).cross(nn).normalize(); v.crossVectors(nn, u); u.addScaledVector(nn, (R() - 0.5) * 0.9).normalize(); v.addScaledVector(nn, (R() - 0.5) * 0.9).normalize();
+    const k = pos.length / 3;
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { q.copy(c).addScaledVector(u, a * size).addScaledVector(v, b * size); pos.push(q.x, q.y, q.z); q.sub(kind === 'ball' ? c.clone().multiplyScalar(0) : new THREE.Vector3(0, q.y, 0)).normalize(); nor.push(q.x, Math.max(q.y, -0.2) + 0.25, q.z); uv.push((a + 1) / 2, (b + 1) / 2); }
+    idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  // dark core so the sky does not show through the middle
+  const core = kind === 'ball' ? new THREE.IcosahedronGeometry(0.6, 1) : new THREE.CylinderGeometry(0.12, 0.6, 6.2, 6).translate(0, 3.3, 0);
+  const cp = core.toNonIndexed().attributes.position, k0 = pos.length / 3;
+  for (let i = 0; i < cp.count; i++) { pos.push(cp.getX(i), cp.getY(i) * (kind === 'ball' ? 0.85 : 1), cp.getZ(i)); nor.push(cp.getX(i) * 0.5, cp.getY(i) * 0.5 - 0.35, cp.getZ(i) * 0.5); uv.push(0.5, 0.5); idx.push(k0 + i); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
+}
+/** Instanced leafy crowns cast leaf-shaped shadows. */
+export const leafy = (m) => { m.customDepthMaterial = M.leafDepth; m.castShadow = true; return m; };
+/** Tiling ripple normal map for water. */
+function rippleTex() {
+  const N = 128, h = new Float32Array(N * N), d = new Uint8Array(N * N * 4);
+  for (let o = 0; o < 14; o++) { const fx = ((Math.random() * 7) | 0) + 1, fy = ((Math.random() * 7) | 0) + 1, ph = Math.random() * TAU, am = 1 / (fx + fy); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) h[y * N + x] += Math.sin((x / N) * fx * TAU + (y / N) * fy * TAU * (o % 2 ? 1 : -1) + ph) * am; }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = h[y * N + ((x + 1) % N)] - h[y * N + ((x + N - 1) % N)], dy = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x], l = Math.hypot(dx * 3, dy * 3, 1), i = (y * N + x) * 4; d[i] = (-dx * 3 / l * 0.5 + 0.5) * 255; d[i + 1] = (-dy * 3 / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255; }
+  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+/** Map a flat geometry's UVs to world metres, so tiling textures keep their scale. */
+export function worldUV(g, metres) { const p = g.attributes.position, uv = []; for (let i = 0; i < p.count; i++) uv.push(p.getX(i) / metres, p.getZ(i) / metres); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g; }
 function shopTex(v) {
   const W = 512, H = 880, c = canvas(W, H), x = c.getContext('2d');
   const mid = H * 0.5;
@@ -261,9 +316,13 @@ export function initMaterials() {
   M.band = S({ map: bandTex(), roughness: 0.4 });
   M.window = new THREE.MeshLambertMaterial({ color: 0x15110d, emissive: 0xc9843c, emissiveIntensity: 0 });
   M.shops = [0, 1, 2, 3].map((v) => { const t = shopTex(v); return new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffc98a, emissiveIntensity: 0.12 }); });
-  M.leaf = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const lt = leafTex();
+  M.leaf = new THREE.MeshLambertMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, color: new THREE.Color(1.7, 1.7, 1.7) });
+  M.leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lt, alphaTest: 0.45 });
+  M.mountain = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
+  M.ground = new THREE.MeshLambertMaterial({ map: tex(noiseTex('#a69c88', 26, 900), 14), color: 0xffffff });
   M.lamp = new THREE.MeshLambertMaterial({ color: 0x777066, emissive: 0xffd9a0, emissiveIntensity: 0 });
-  M.water = S({ color: 0x3f8f9a, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.86 });
+  M.water = S({ color: 0x2c6f7c, roughness: 0.07, metalness: 0.15, transparent: true, opacity: 0.9, normalMap: rippleTex(), normalScale: new THREE.Vector2(0.5, 0.5) });
   return M;
 }
 /** A flat panel carrying the inscription band, w metres wide, h high, facing +z. */

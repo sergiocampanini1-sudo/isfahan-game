@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { M, archWall, box, merge, mesh, place, solid, lathe, rad } from './util.js';
+import { lowSolid, crownGeo, leafy, worldUV, M, archWall, box, merge, mesh, place, solid, lathe, rad } from './util.js';
 import geo from './geo.json';
 
 // Naqsh-e Jahan, inside the arcade fronts: 520 m x 160 m (see NOTES.md for the source disagreement).
@@ -57,9 +57,9 @@ export function buildSquare(scene) {
   const pw = 29.5, pl = 80;
   const rim = merge([box(pw + 1.6, 0.45, 0.8, px, 0, pz - pl / 2), box(pw + 1.6, 0.45, 0.8, px, 0, pz + pl / 2), box(0.8, 0.45, pl, px - pw / 2, 0, pz), box(0.8, 0.45, pl, px + pw / 2, 0, pz)]);
   g.add(mesh(rim, M.stone));
-  const water = mesh(new THREE.PlaneGeometry(pw, pl).rotateX(-Math.PI / 2), M.water, false);
+  const water = mesh(worldUV(new THREE.PlaneGeometry(pw, pl).rotateX(-Math.PI / 2), 7), M.water, false);
   water.position.set(px, 0.32, pz); g.add(water);
-  solid(px, pz, pw / 2 + 0.4, pl / 2 + 0.4);
+  lowSolid(px, pz, pw / 2 + 0.4, pl / 2 + 0.4);
   // fountain jets
   const jets = [];
   for (let i = 0; i < 9; i++) jets.push(place(new THREE.ConeGeometry(0.12, 2.6, 6, 1, true), px, 1.6, pz - 32 + i * 8));
@@ -88,7 +88,7 @@ export function buildSquare(scene) {
   const roofs = [];
   const run = (x0, x1, z0, z1) => {
     roofs.push(box(Math.abs(x1 - x0), H - 0.2, Math.abs(z1 - z0), (x0 + x1) / 2, 0, (z0 + z1) / 2));
-    solid((x0 + x1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0) / 2 + 0.6, Math.abs(z1 - z0) / 2 + 0.6);
+    lowSolid((x0 + x1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0) / 2 + 0.6, Math.abs(z1 - z0) / 2 + 0.6);
   };
   const b0 = 1.2; // facade thickness in front of the mass
   run(-W - DEPTH, -W - b0, N - DEPTH, -210); run(-W - DEPTH, -W - b0, -190.5, 46); run(-W - DEPTH, -W - b0, 82, S + DEPTH);
@@ -100,7 +100,7 @@ export function buildSquare(scene) {
   // polo goal posts (stone, a pair at each end)
   const post = lathe([[0.42, 0], [0.4, 0.2], [0.33, 1.9], [0.38, 2.0], [0.3, 2.25], [0.001, 2.4]], 10);
   const posts = [];
-  for (const z of [N + 30, S - 30]) for (const x of [-3.7, 3.7]) { posts.push(place(post.clone(), x, 0, z)); solid(x, z, 0.45, 0.45); }
+  for (const z of [N + 30, S - 30]) for (const x of [-3.7, 3.7]) { posts.push(place(post.clone(), x, 0, z)); lowSolid(x, z, 0.45, 0.45); }
   g.add(mesh(merge(posts), M.stone));
 
   // lamp posts along the lawns
@@ -113,8 +113,8 @@ export function buildSquare(scene) {
   g.add(poles, heads);
 
   // trees: clipped round-headed trees along the walks, cypresses near the monuments
-  const crown = new THREE.IcosahedronGeometry(1, 1); { const pa = crown.attributes.position; for (let i = 0; i < pa.count; i++) { const k = 0.82 + 0.3 * Math.abs(Math.sin(pa.getX(i) * 7.1 + pa.getY(i) * 3.3 + pa.getZ(i) * 5.7)); pa.setXYZ(i, pa.getX(i) * k, pa.getY(i) * k * 0.85, pa.getZ(i) * k); } crown.computeVertexNormals(); }
-  const cyp = lathe([[0.001, 0], [0.75, 0.6], [0.85, 1.6], [0.6, 4.2], [0.3, 6.2], [0.001, 7.4]], 7);
+  const crown = crownGeo('ball', 3);
+  const cyp = crownGeo('cypress', 5);
   const trunkG = new THREE.CylinderGeometry(0.13, 0.2, 2.4, 6).translate(0, 1.2, 0);
   const rounds = [], cyps = [];
   for (let z = N + 33; z < S - 12; z += 13) for (const x of [-66, 66]) { if (Math.abs(z - 62) < 22 || Math.abs(z + 200) < 13) continue; rounds.push([x, z]); }
@@ -123,11 +123,11 @@ export function buildSquare(scene) {
   const trunks = new THREE.InstancedMesh(trunkG, M.wood, rounds.length + cyps.length), crowns = new THREE.InstancedMesh(crown, M.leaf, rounds.length), cypM = new THREE.InstancedMesh(cyp, M.leaf, cyps.length);
   const col = new THREE.Color();
   rounds.forEach(([x, z], i) => { const sc = 1.9 + ((i * 37) % 10) / 14; d.rotation.y = i; d.scale.setScalar(1); d.position.set(x, 0, z); d.updateMatrix(); trunks.setMatrixAt(i, d.matrix);
-    d.scale.setScalar(sc); d.position.set(x, 2.3 + sc * 0.6, z); d.updateMatrix(); crowns.setMatrixAt(i, d.matrix); crowns.setColorAt(i, col.setHSL(0.27 + ((i * 13) % 7) / 120, 0.45, 0.24 + ((i * 5) % 6) / 70)); solid(x, z, 0.25, 0.25); });
+    d.scale.setScalar(sc); d.position.set(x, 2.3 + sc * 0.6, z); d.updateMatrix(); crowns.setMatrixAt(i, d.matrix); crowns.setColorAt(i, col.setHSL(0.27 + ((i * 13) % 7) / 120, 0.45, 0.24 + ((i * 5) % 6) / 70)); lowSolid(x, z, 0.25, 0.25); });
   cyps.forEach(([x, z], i) => { d.scale.setScalar(1); d.position.set(x, -1.6, z); d.updateMatrix(); trunks.setMatrixAt(rounds.length + i, d.matrix);
-    d.scale.set(1.25, 1.5, 1.25); d.position.set(x, 0.4, z); d.updateMatrix(); cypM.setMatrixAt(i, d.matrix); cypM.setColorAt(i, col.setHSL(0.31, 0.4, 0.16 + (i % 3) / 50)); solid(x, z, 0.6, 0.6); });
+    d.scale.set(1.25, 1.5, 1.25); d.position.set(x, 0.4, z); d.updateMatrix(); cypM.setMatrixAt(i, d.matrix); cypM.setColorAt(i, col.setHSL(0.31, 0.4, 0.16 + (i % 3) / 50)); lowSolid(x, z, 0.6, 0.6); });
   d.scale.setScalar(1);
-  for (const m of [trunks, crowns, cypM]) { m.castShadow = true; m.receiveShadow = true; g.add(m); }
+  for (const m of [trunks, crowns, cypM]) { m.castShadow = true; m.receiveShadow = true; g.add(m); } leafy(crowns); leafy(cypM);
 
   scene.add(g);
   return { water, jetMesh, jetMat };
@@ -135,17 +135,18 @@ export function buildSquare(scene) {
 
 /** Wide ground and distant mountains (Kuh-e Soffeh lies to the south of the city). */
 export function buildSurroundings(scene) {
-  const n = 96, pos = [], idx = [];
-  for (let i = 0; i <= n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    // true south is rotated 11 degrees from +z in this frame
-    const south = Math.max(0, Math.cos(a - rad(11)));
-    const h = 60 + 420 * south ** 3 * (0.7 + 0.3 * Math.sin(i * 1.7)) + 90 * Math.abs(Math.sin(i * 0.9) * Math.cos(i * 2.3));
-    const R = 5200;
-    pos.push(Math.sin(a) * R, -5, Math.cos(a) * R, Math.sin(a) * (R + 300), h, Math.cos(a) * (R + 300));
-    if (i < n) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
-  }
-  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); mg.setIndex(idx); mg.computeVertexNormals();
-  const mm = new THREE.Mesh(mg, new THREE.MeshLambertMaterial({ color: 0x9a8a78, side: THREE.DoubleSide }));
-  scene.add(mm);
+  // Two hazy ranges; colour comes from the sky each frame (see sky.js), darker toward the ridge line.
+  const ridge = (R, base, amp, seed, shade) => {
+    const n = 420, pos = [], col = [], idx = [];
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * Math.PI * 2, south = Math.max(0, Math.cos(a - rad(11)));
+      let f = 0; for (let o = 1; o <= 5; o++) f += Math.abs(Math.sin(a * o * 3.1 * seed + o * o)) / o;
+      const h = base + amp * (0.25 + south ** 2) * (0.35 + f * 0.42);
+      pos.push(Math.sin(a) * R, -20, Math.cos(a) * R, Math.sin(a) * R, h, Math.cos(a) * R); col.push(1, 1, 1, shade, shade, shade * 1.03);
+      if (i < n) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+    }
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); mg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); mg.setIndex(idx);
+    const m = new THREE.Mesh(mg, M.mountain); m.frustumCulled = false; scene.add(m);
+  };
+  ridge(5600, 120, 620, 1, 0.62); ridge(5000, 60, 330, 1.7, 0.78);
 }

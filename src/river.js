@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { M, mesh, box, archWall, solidIn, rad } from './util.js';
+import { M, mesh, box, archWall, solidIn, rad, crownGeo, leafy, worldUV } from './util.js';
 
 // Zayandeh Rud with Si-o-se-pol and Khaju, placed from OpenStreetMap footprints (see NOTES.md).
 // The river bed is 6 m below street level; both bridge decks are at street level.
@@ -42,20 +42,20 @@ export function buildRiver(scene) {
     Ni.push([s.x + tz * (s.hw - 7), s.z - tx * (s.hw - 7)]); Si.push([s.x - tz * (s.hw - 7), s.z + tx * (s.hw - 7)]);
   });
   // the city ground, split in two by the river
-  const gm = new THREE.MeshLambertMaterial({ color: 0xa39a86 });
+  const gm = M.ground;
   const half = (edge, corners) => { const sh = new THREE.Shape([...edge, ...corners].map(([x, z]) => new THREE.Vector2(x, -z))); const g = new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2); const m = mesh(g, gm, false); m.position.y = -0.05; m.receiveShadow = true; scene.add(m); };
   half(N, [[4600, -4600], [-4600, -4600]]); half(S, [[4600, 4600], [-4600, 4600]]);
   const bankM = new THREE.MeshLambertMaterial({ color: 0xb9ae98, side: THREE.DoubleSide });
   scene.add(mesh(ribbon(N, Ni, -0.05, -DEPTH), bankM, false), mesh(ribbon(S, Si, -0.05, -DEPTH), bankM, false));
-  const water = mesh(ribbon(N, S, -DEPTH + 1.2, -DEPTH + 1.2), M.water, false); water.material.side = THREE.DoubleSide; scene.add(water);
+  const water = mesh(worldUV(ribbon(N, S, -DEPTH + 1.2, -DEPTH + 1.2), 9), M.water, false); water.material.side = THREE.DoubleSide; scene.add(water);
   const bed = mesh(ribbon(N, S, -DEPTH, -DEPTH), new THREE.MeshLambertMaterial({ color: 0x6f6a58, side: THREE.DoubleSide }), false); scene.add(bed);
   // riverside trees and a stone kerb line
-  const crown = new THREE.IcosahedronGeometry(1, 1), trunk = new THREE.CylinderGeometry(0.2, 0.3, 4, 6).translate(0, 2, 0);
+  const crown = crownGeo('ball', 17), trunk = new THREE.CylinderGeometry(0.2, 0.3, 4, 6).translate(0, 2, 0);
   const spots = []; SAMPLES.forEach((s, i) => { if (i % 2 || Math.abs(s.x) > 2300) return; for (const e of [N, S]) { const o = e === N ? -1 : 1, k = 10 + (i % 3) * 5; spots.push([e[i][0], e[i][1] + o * k]); } });
   const ok = spots.filter(([x, z]) => [SIO, KHAJU].every((b) => { const [lx, lz] = local(b, x, z); return Math.abs(lz) > 22 || Math.abs(lx) > b.L / 2 + 60; }));
   const cr = new THREE.InstancedMesh(crown, M.leaf, ok.length), tr = new THREE.InstancedMesh(trunk, M.wood, ok.length), d = new THREE.Object3D(), col = new THREE.Color();
   ok.forEach(([x, z], i) => { d.position.set(x, 0, z); d.scale.setScalar(1); d.updateMatrix(); tr.setMatrixAt(i, d.matrix); const sc = 3 + (i % 5) * 0.5; d.position.y = 4 + sc * 0.5; d.scale.set(sc, sc * 1.15, sc); d.rotation.y = i; d.updateMatrix(); cr.setMatrixAt(i, d.matrix); cr.setColorAt(i, col.setHSL(0.26 + (i % 7) / 110, 0.42, 0.22 + (i % 4) / 60)); });
-  cr.castShadow = tr.castShadow = true; scene.add(cr, tr);
+  leafy(cr); tr.castShadow = true; scene.add(cr, tr);
   buildSio(scene); buildKhaju(scene);
 }
 
