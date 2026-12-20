@@ -53,7 +53,7 @@ export function buildRiver(scene) {
   const crown = crownGeo('ball', 17), trunk = new THREE.CylinderGeometry(0.2, 0.3, 4, 6).translate(0, 2, 0);
   const spots = []; SAMPLES.forEach((s, i) => { if (i % 2 || Math.abs(s.x) > 2300) return; for (const e of [N, S]) { const o = e === N ? -1 : 1, k = 10 + (i % 3) * 5; spots.push([e[i][0], e[i][1] + o * k]); } });
   const ok = spots.filter(([x, z]) => [SIO, KHAJU].every((b) => { const [lx, lz] = local(b, x, z); return Math.abs(lz) > 22 || Math.abs(lx) > b.L / 2 + 60; }));
-  const cr = new THREE.InstancedMesh(crown, M.leaf, ok.length), tr = new THREE.InstancedMesh(trunk, M.wood, ok.length), d = new THREE.Object3D(), col = new THREE.Color();
+  const cr = new THREE.InstancedMesh(crown, M.leaf, ok.length), tr = new THREE.InstancedMesh(trunk, M.bark, ok.length), d = new THREE.Object3D(), col = new THREE.Color();
   ok.forEach(([x, z], i) => { d.position.set(x, 0, z); d.scale.setScalar(1); d.updateMatrix(); tr.setMatrixAt(i, d.matrix); const sc = 3 + (i % 5) * 0.5; d.position.y = 4 + sc * 0.5; d.scale.set(sc, sc * 1.15, sc); d.rotation.y = i; d.updateMatrix(); cr.setMatrixAt(i, d.matrix); cr.setColorAt(i, col.setHSL(0.26 + (i % 7) / 110, 0.42, 0.22 + (i % 4) / 60)); });
   leafy(cr); tr.castShadow = true; scene.add(cr, tr);
   buildSio(scene); buildKhaju(scene);

@@ -231,7 +231,24 @@ function leafTex() {
     const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * 112, px = 128 + Math.cos(a) * d, py = 128 + Math.sin(a) * d, l = 118 + Math.random() * 120 - d * 0.25;
     leaf(px, py, 5 + Math.random() * 5, Math.random() * TAU, `rgb(${l * 0.86 | 0},${l | 0},${l * 0.62 | 0})`);
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  // Replace the drawn leaves with photographs of real ones (Poly Haven scan) as soon as the atlas has loaded.
+  const img = new Image(); img.src = `${import.meta.env.BASE_URL}tex/leaves.jpg`;
+  img.onload = () => {
+    const a = canvas(1024, 1024), ax = a.getContext('2d'); ax.drawImage(img, 0, 0, 1024, 1024);
+    const d = ax.getImageData(0, 0, 1024, 1024), p = d.data;
+    for (let i = 0; i < p.length; i += 4) { const m = Math.max(p[i], p[i + 1], p[i + 2]); p[i + 3] = Math.max(0, Math.min(255, (m - 22) * 14)); p[i] = Math.min(255, p[i] * 1.5); p[i + 1] = Math.min(255, p[i + 1] * 1.5); p[i + 2] = Math.min(255, p[i + 2] * 1.4); }
+    ax.putImageData(d, 0, 0);
+    const R = [[10, 16, 148, 400], [164, 16, 184, 390], [364, 28, 136, 350], [524, 40, 144, 332], [706, 16, 136, 410], [10, 638, 180, 370], [215, 590, 152, 420], [426, 614, 156, 400]];
+    x.clearRect(0, 0, 256, 256); c.width = c.height = 512; x.clearRect(0, 0, 512, 512);
+    for (let i = 0; i < 150; i++) {
+      const [sx, sy, sw, sh] = R[(Math.random() * R.length) | 0], an = Math.random() * TAU, dd = Math.sqrt(Math.random()) * 205, L = 78 + Math.random() * 40;
+      x.save(); x.translate(256 + Math.cos(an) * dd, 256 + Math.sin(an) * dd); x.rotate(an + Math.PI / 2 + (Math.random() - 0.5) * 1.6); x.globalAlpha = 1; x.filter = `brightness(${0.7 + Math.random() * 0.5})`;
+      x.drawImage(a, sx, sy, sw, sh, (-L * sw) / sh / 2, -L / 2, (L * sw) / sh, L); x.restore();
+    }
+    t.needsUpdate = true;
+  };
+  return t;
 }
 /** Leafy crown made of many leaf cards with outward normals, so it shades like one soft volume. kind: 'ball' (unit radius) or 'cypress' (7.4 tall). */
 export function crownGeo(kind = 'ball', seed = 1) {
@@ -320,7 +337,10 @@ export function initMaterials() {
   M.leaf = new THREE.MeshLambertMaterial({ map: lt, alphaTest: 0.45, side: THREE.DoubleSide, color: new THREE.Color(1.7, 1.7, 1.7) });
   M.leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lt, alphaTest: 0.45 });
   M.mountain = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
-  M.ground = new THREE.MeshLambertMaterial({ map: tex(noiseTex('#a69c88', 26, 900), 14), color: 0xffffff });
+  M.ground = S({ map: photo('sand_diff', 7), normalMap: photo('sand_nor', 7, false), roughness: 1, color: new THREE.Color(1.55, 1.42, 1.22) });
+  M.asphalt = S({ map: photo('asphalt_diff', 6), normalMap: photo('asphalt_nor', 6, false), roughness: 0.92, color: new THREE.Color(0.8, 0.8, 0.82) });
+  M.walk = S({ map: photo('walk_diff', 3.2), normalMap: photo('walk_nor', 3.2, false), roughness: 0.9, color: new THREE.Color(1.25, 1.18, 1.05) });
+  { const b = photo('bark_diff', 1); b.repeat.set(2, 2); M.bark = new THREE.MeshLambertMaterial({ map: b, color: new THREE.Color(1.5, 1.35, 1.2) }); }
   M.lamp = new THREE.MeshLambertMaterial({ color: 0x777066, emissive: 0xffd9a0, emissiveIntensity: 0 });
   M.water = S({ color: 0x2c6f7c, roughness: 0.07, metalness: 0.15, transparent: true, opacity: 0.9, normalMap: rippleTex(), normalScale: new THREE.Vector2(0.5, 0.5) });
   return M;

@@ -15,7 +15,8 @@ const free = (x, z, hw, hd) => { for (let a = x - hw; a <= x + hw + 0.01; a += C
 function facade() {
   const mk = () => { const c = document.createElement('canvas'); c.width = 1024; c.height = 256; return c; };
   const c = mk(), e = mk(), x = c.getContext('2d'), y = e.getContext('2d');
-  x.fillStyle = '#ddd0b6'; x.fillRect(0, 0, 1024, 256); y.fillStyle = '#000'; y.fillRect(0, 0, 1024, 256);
+  const draw = (bg) => {
+  if (bg) { for (let i = 0; i < 4; i++) x.drawImage(bg, i * 256, 0, 256, 256); x.fillStyle = 'rgba(232,214,180,0.5)'; x.fillRect(0, 0, 1024, 256); } else { x.fillStyle = '#ddd0b6'; x.fillRect(0, 0, 1024, 256); } y.fillStyle = '#000'; y.fillRect(0, 0, 1024, 256);
   for (let i = 0; i < 2600; i++) { const d = Math.random() < 0.5; x.fillStyle = d ? `rgba(70,52,30,${Math.random() * 0.06})` : `rgba(255,250,235,${Math.random() * 0.07})`; x.fillRect(Math.random() * 1024, Math.random() * 256, 3 + Math.random() * 26, 2 + Math.random() * 7); }
   for (let i = 0; i < 26; i++) { const sx = Math.random() * 1024, g = x.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, 'rgba(60,45,28,0.16)'); g.addColorStop(1, 'rgba(60,45,28,0)'); x.fillStyle = g; x.fillRect(sx, 14, 5 + Math.random() * 14, 120 + Math.random() * 80); }
   // string course at the floor line, brick-coloured
@@ -34,8 +35,11 @@ function facade() {
   };
   win(86, 78, 100, 118, 1, 1); win(330, 78, 100, 118, 2, 0); win(598, 78, 100, 118, 1, 0); win(842, 78, 100, 118, 0, 1);
   x.fillStyle = '#9a9a96'; x.fillRect(470, 150, 54, 40); x.fillStyle = '#6e6e6a'; for (let i = 0; i < 5; i++) x.fillRect(474, 156 + i * 7, 46, 3);                     // a cooler on a bracket
+  };
+  draw(null);
   const t = new THREE.CanvasTexture(c), g = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   for (const k of [t, g]) k.wrapS = k.wrapT = THREE.RepeatWrapping;
+  const im = new Image(); im.src = `${import.meta.env.BASE_URL}tex/plaster_diff.jpg`; im.onload = () => { draw(im); t.needsUpdate = g.needsUpdate = true; };
   return [t, g];
 }
 
@@ -46,7 +50,7 @@ function strip(out, pts, w, y) {
     const k = out.pos.length / 3;
     out.pos.push(ax + nx - ex, y, az + nz - ez, ax - nx - ex, y, az - nz - ez, bx + nx + ex, y, bz + nz + ez, bx - nx + ex, y, bz - nz + ez);
     out.idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
-    for (let d = 0; d <= l; d += 5) block(ax + ((bx - ax) * d) / l, az + ((bz - az) * d) / l, w / 2 + 5);
+    for (let d = 0; d <= l; d += 5) block(ax + ((bx - ax) * d) / l, az + ((bz - az) * d) / l, w / 2 + 3);
   }
 }
 const toMesh = (o, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3)); { const uv = []; for (let i = 0; i < o.pos.length; i += 3) uv.push(o.pos[i], o.pos[i + 2]); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); } g.setIndex(o.idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m; };
@@ -63,7 +67,7 @@ export function buildCity(scene) {
   for (const s of [-1, 1]) strip(asphalt, AVENUE.map(([x, z]) => [x + s * 0.951 * 13, z + s * 0.309 * 13]), 9, 0.04);
   strip(walk, AVENUE, 15, 0.05);
   const chan = { pos: [], idx: [] }; strip(chan, AVENUE, 1.6, 0.09);
-  scene.add(toMesh(asphalt, new THREE.MeshLambertMaterial({ map: tex(noiseTex('#4b4b4e', 9, 2600), 2.5) })), toMesh(walk, M.pave), toMesh(chan, M.water));
+  scene.add(toMesh(asphalt, M.asphalt), toMesh(walk, M.walk), toMesh(chan, M.water));
   // keep the monuments, river and bridge approaches clear
   for (let z = N - 30; z < S + 130; z += 6) for (let x = -W - 30; x <= W + 60; x += 6) blocked.add(key(x, z));
   for (const b of [SIO, KHAJU]) for (let t = -b.L / 2 - 70; t <= b.L / 2 + 70; t += 5) block(b.x + Math.cos(b.rot) * t, b.z - Math.sin(b.rot) * t, 24);
@@ -82,8 +86,12 @@ export function buildCity(scene) {
     #endif`); };
   const H = [], domes = []; let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let z = -640; z < 2290; z += 24) for (let x = -1380; x < 520; x += 24) {
-    const w = 12 + rnd() * 9, d = 12 + rnd() * 9, h = rnd() < 0.55 ? 3.6 + rnd() : 6.6 + rnd() * 1.6, cx = x + 12 + (rnd() - 0.5) * 3, cz = z + 12 + (rnd() - 0.5) * 3, pick = rnd();
-    if (pick < 0.16 || !free(cx, cz, w / 2 + 1, d / 2 + 1) || nearRiver(cx, cz, 26)) { if (pick < 0.5 && free(cx, cz, 1, 1) && !nearRiver(cx, cz, 8)) tr.push([cx, cz, 0.9 + rnd() * 0.5]); continue; }
+    const w = 16 + rnd() * 7, d = 16 + rnd() * 7, h = rnd() < 0.55 ? 3.6 + rnd() : 6.6 + rnd() * 1.6, cx = x + 12 + (rnd() - 0.5) * 3, cz = z + 12 + (rnd() - 0.5) * 3, pick = rnd();
+    if (pick < 0.09 || !free(cx, cz, w / 2 + 1, d / 2 + 1) || nearRiver(cx, cz, 26)) {
+      // a big house does not fit here: try small ones in the four corners of the plot, so streets stay lined with buildings
+      let n = 0;
+      if (pick >= 0.09) for (const [qx, qz] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) { const sw = 8 + rnd() * 3, sd = 8 + rnd() * 3, px = x + 12 + qx, pz = z + 12 + qz; if (free(px, pz, sw / 2 + 0.3, sd / 2 + 0.3) && !nearRiver(px, pz, 22)) { H.push([px, pz, sw, sd, rnd() < 0.6 ? 3.5 + rnd() * 0.6 : 6.7 + rnd(), rnd()]); solid(px, pz, sw / 2, sd / 2); n++; } }
+      if (!n && pick < 0.5 && free(cx, cz, 1, 1) && !nearRiver(cx, cz, 8)) tr.push([cx, cz, 0.9 + rnd() * 0.5]); continue; }
     H.push([cx, cz, w, d, h, rnd()]); solid(cx, cz, w / 2, d / 2);
     if (rnd() < 0.12) domes.push([cx, h, cz, Math.min(w, d) * 0.3]);
   }
@@ -102,7 +110,7 @@ export function buildCity(scene) {
   const dm = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), roofM, domes.length);
   domes.forEach(([x, y, z, r], i) => { o.position.set(x, y, z); o.scale.set(r, r * 0.85, r); o.updateMatrix(); dm.setMatrixAt(i, o.matrix); }); scene.add(dm);
   const crown = crownGeo('ball', 11), trunk = new THREE.CylinderGeometry(0.16, 0.24, 3.4, 5).translate(0, 1.7, 0);
-  const cm = new THREE.InstancedMesh(crown, M.leaf, tr.length), tm = new THREE.InstancedMesh(trunk, M.wood, tr.length);
+  const cm = new THREE.InstancedMesh(crown, M.leaf, tr.length), tm = new THREE.InstancedMesh(trunk, M.bark, tr.length);
   tr.forEach(([x, z, s], i) => { o.position.set(x, 0, z); o.scale.setScalar(s); o.rotation.y = i; o.updateMatrix(); tm.setMatrixAt(i, o.matrix); o.position.y = 3.4 * s + 1.6 * s; o.scale.set(2.6 * s, 3 * s, 2.6 * s); o.updateMatrix(); cm.setMatrixAt(i, o.matrix); cm.setColorAt(i, col.setHSL(0.25 + (i % 9) / 130, 0.42, 0.2 + (i % 5) / 55)); });
   o.rotation.y = 0; leafy(cm); scene.add(cm, tm);
   return { houses: H.length, trees: tr.length };

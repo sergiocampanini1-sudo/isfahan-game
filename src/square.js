@@ -120,7 +120,7 @@ export function buildSquare(scene) {
   for (let z = N + 33; z < S - 12; z += 13) for (const x of [-66, 66]) { if (Math.abs(z - 62) < 22 || Math.abs(z + 200) < 13) continue; rounds.push([x, z]); }
   for (let x = -52; x <= 52; x += 13) { if (Math.abs(x) > 12) { rounds.push([x, N + 16]); rounds.push([x, S - 16]); } }
   for (const [x, z] of [[-24, S - 6], [24, S - 6], [-66, 40], [-66, 88], [66, 46], [66, 78], [-20, N + 6], [16, N + 6]]) cyps.push([x, z]);
-  const trunks = new THREE.InstancedMesh(trunkG, M.wood, rounds.length + cyps.length), crowns = new THREE.InstancedMesh(crown, M.leaf, rounds.length), cypM = new THREE.InstancedMesh(cyp, M.leaf, cyps.length);
+  const trunks = new THREE.InstancedMesh(trunkG, M.bark, rounds.length + cyps.length), crowns = new THREE.InstancedMesh(crown, M.leaf, rounds.length), cypM = new THREE.InstancedMesh(cyp, M.leaf, cyps.length);
   const col = new THREE.Color();
   rounds.forEach(([x, z], i) => { const sc = 1.9 + ((i * 37) % 10) / 14; d.rotation.y = i; d.scale.setScalar(1); d.position.set(x, 0, z); d.updateMatrix(); trunks.setMatrixAt(i, d.matrix);
     d.scale.setScalar(sc); d.position.set(x, 2.3 + sc * 0.6, z); d.updateMatrix(); crowns.setMatrixAt(i, d.matrix); crowns.setColorAt(i, col.setHSL(0.27 + ((i * 13) % 7) / 120, 0.45, 0.24 + ((i * 5) % 6) / 70)); lowSolid(x, z, 0.25, 0.25); });

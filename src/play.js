@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { collide, blocked, M, mesh, box } from './util.js';
 import { animals, playAnimal } from './animals.js';
 import { people, spawnPerson, playPerson } from './people.js';
@@ -17,31 +18,29 @@ const LINES = {
 };
 const TILES = [[0, -120], [60, 200], [-60, -240], [0, 240], [-20, 318], [-1193, 1260], [100, 2383], [-901, 359], [-300, -200], [150, 1200], [72, 61.5], [-70, 64]];
 
+// The Paykan stand-in: Quaternius' CC0 sedan, repainted per car, with chrome bumpers added. Wheels are re-centred so they can spin.
+let carProto = null; const carWaiting = [];
+new GLTFLoader().load(`${import.meta.env.BASE_URL}models/sedan.glb`, (g) => {
+  carProto = g.scene;
+  for (const n of carProto.children) if (n.name.includes('Wheel')) { const c = new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3()); n.traverse((o) => o.isMesh && o.geometry.translate(-c.x, -c.y, -c.z)); n.position.add(c); }
+  carWaiting.splice(0).forEach((f) => f());
+});
+const CARM = {};
 function buildCar(color) {
-  const g = new THREE.Group(), W = 1.6;
-  const prof = [[-2.15, 0.3], [2.15, 0.3], [2.15, 0.62], [2.1, 0.88], [0.86, 0.97], [0.36, 1.41], [-0.96, 1.39], [-1.36, 0.95], [-2.13, 0.92], [-2.15, 0.6]];
-  const body = new THREE.ExtrudeGeometry(new THREE.Shape(prof.map(([x, y]) => new THREE.Vector2(x, y))), { depth: W, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 });
-  body.rotateY(-Math.PI / 2); body.translate(W / 2, 0, 0);
-  g.add(mesh(body, new THREE.MeshStandardMaterial({ color, roughness: 0.32, metalness: 0.35 })));
-  const glass = new THREE.MeshStandardMaterial({ color: 0x18242c, roughness: 0.1, metalness: 0.6, side: THREE.DoubleSide });
-  const win = (pts) => { const s = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))); s.rotateY(-Math.PI / 2); return s; };
-  for (const sx of [-1, 1]) for (const pts of [[[-0.9, 1.0], [-0.8, 1.33], [-0.34, 1.35], [-0.34, 1.0]], [[-0.26, 1.0], [-0.26, 1.35], [0.3, 1.36], [0.66, 1.0]]]) { const m = mesh(win(pts), glass, false); m.position.x = sx * (W / 2 + 0.045); g.add(m); }
-  const quad = (z0, y0, z1, y1, n) => { const q = new THREE.BufferGeometry(), w = 0.66; q.setAttribute('position', new THREE.Float32BufferAttribute([-w, y0 + n, z0, w, y0 + n, z0, w, y1 + n, z1, -w, y1 + n, z1], 3)); q.setIndex([0, 1, 2, 0, 2, 3]); q.computeVertexNormals(); return mesh(q, glass, false); };
-  g.add(quad(0.9, 0.99, 0.4, 1.4, 0.035), quad(-1.4, 0.97, -1.0, 1.38, 0.035));
-  const chrome = new THREE.MeshStandardMaterial({ color: 0xd8dadc, roughness: 0.2, metalness: 0.9 }), dark = new THREE.MeshStandardMaterial({ color: 0x111112, roughness: 0.8 });
-  for (const z of [2.22, -2.22]) { const b = mesh(box(W + 0.1, 0.11, 0.12), chrome); b.position.set(0, 0.4, z); g.add(b); }
-  const grille = mesh(box(0.9, 0.2, 0.05), dark, false); grille.position.set(0, 0.62, 2.2); g.add(grille);
-  for (const sx of [-1, 1]) {
-    const hl = mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.06, 14).rotateX(Math.PI / 2), M.lamp, false); hl.position.set(sx * 0.6, 0.72, 2.2); g.add(hl);
-    const tl = mesh(box(0.26, 0.12, 0.05), new THREE.MeshStandardMaterial({ color: 0xb01818, emissive: 0x700808 }), false); tl.position.set(sx * 0.58, 0.7, -2.2); g.add(tl);
-  }
-  const tyre = new THREE.CylinderGeometry(0.31, 0.31, 0.2, 16).rotateZ(Math.PI / 2), hub = new THREE.CylinderGeometry(0.17, 0.17, 0.215, 12).rotateZ(Math.PI / 2), arch = new THREE.CircleGeometry(0.39, 18).rotateY(Math.PI / 2);
-  const wheels = [];
-  for (const z of [1.28, -1.25]) for (const sx of [-1, 1]) {
-    const w = new THREE.Group(); w.add(mesh(tyre, dark), mesh(hub, chrome, false)); w.position.set(sx * 0.73, 0.31, z); g.add(w); wheels.push(w);
-    const a = mesh(arch, dark, false); a.position.set(sx * (W / 2 + 0.043), 0.34, z); if (sx < 0) a.rotation.y = Math.PI; g.add(a);
-  }
-  return { root: g, wheels, v: 0 };
+  const root = new THREE.Group(), car = { root, wheels: [], v: 0 };
+  const fill = () => {
+    CARM.Windows ||= new THREE.MeshStandardMaterial({ color: 0x0d1418, roughness: 0.08, metalness: 0.7 }); CARM.Black ||= new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.85 });
+    CARM.Grey ||= new THREE.MeshStandardMaterial({ color: 0xc9cccf, roughness: 0.22, metalness: 0.9 }); CARM.Headlights ||= new THREE.MeshStandardMaterial({ color: 0xfff2d0, emissive: 0xffe0a0, emissiveIntensity: 0.5, roughness: 0.2 });
+    CARM.TailLights ||= new THREE.MeshStandardMaterial({ color: 0xa01414, emissive: 0x700808, emissiveIntensity: 0.6, roughness: 0.3 });
+    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.3 });
+    const m = carProto.clone(true); m.scale.set(0.92, 1.16, 1.03);
+    m.traverse((o) => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.material = CARM[o.material.name] || paint; });
+    for (const n of m.children) if (n.name.includes('Wheel')) car.wheels.push(n);
+    for (const z of [2.16, -2.16]) { const b = mesh(box(1.58, 0.09, 0.07), CARM.Grey); b.position.set(0, 0.4, z); root.add(b); }
+    root.add(m);
+  };
+  if (carProto) fill(); else carWaiting.push(fill);
+  return car;
 }
 
 export function createPlay({ scene, camera, ctl, pos, save, clock }) {

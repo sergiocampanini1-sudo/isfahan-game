@@ -9,6 +9,13 @@
 - People: Quaternius Universal Base Characters and Universal Animation Library
 - Animals: Quaternius, via poly.pizza
 
+## Scanned materials (Poly Haven, CC0, https://polyhaven.com)
+- `asphalt_*` from asphalt_01, `sand_*` from gravelly_sand, `walk_*` from pavement_02, `plaster_diff` from plastered_wall
+- `leaves.jpg` and `bark_diff.jpg` from the island_tree_02 scan (leaf and bark photographs only; the tree shapes are built in code)
+
+## Car (CC0)
+- `public/models/sedan.glb`: "Car" by Quaternius, via poly.pizza
+
 ## Other
 - Brick, paving and grass textures: Poly Haven (CC0)
 - Street and building footprints: (c) OpenStreetMap contributors (ODbL)

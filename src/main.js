@@ -47,7 +47,7 @@ function buildComposer() {
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   gtao = new GTAOPass(scene, camera, 4, 4); gtao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.4, thickness: 1.2, scale: 1.15, samples: 8 }); gtao.blendIntensity = 0.9; composer.addPass(gtao);
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.1, 0.4, 1.0));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.1, 0.4, 1.7));
   composer.addPass(new OutputPass());
 }
 function applyQuality() {
